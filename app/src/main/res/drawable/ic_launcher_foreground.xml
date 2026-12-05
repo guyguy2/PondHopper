@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lilypad base centered inside 72dp safe zone -->
+    <path
+        android:fillColor="#16A34A"
+        android:pathData="M54,28 C69,28 80,39 80,54 C80,69 69,80 54,80 C39,80 28,69 28,54 C28,42 35,32 46,29 L54,50 L62,29 Z" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M54,32 C66,32 76,42 76,54 C76,66 66,76 54,76 C42,76 32,66 32,54 C32,44 38,35 47,33 L54,51 L61,33 Z" />
+    <!-- Emerald Frog silhouette -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M42,46 C42,38 47,34 54,34 C61,34 66,38 66,46 L68,58 C68,64 62,68 54,68 C46,68 40,64 40,58 Z" />
+    <!-- Hind legs -->
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M40,56 C34,56 32,64 38,67 L44,64 Z" />
+    <path
+        android:fillColor="#10B981"
+        android:pathData="M68,56 C74,56 76,64 70,67 L64,64 Z" />
+    <!-- Bright yellow-white eyes -->
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M45,35 A4.5,4.5 0 1,1 44.99,35 Z" />
+    <path
+        android:fillColor="#FACC15"
+        android:pathData="M63,35 A4.5,4.5 0 1,1 62.99,35 Z" />
+    <path
+        android:fillColor="#0B1020"
+        android:pathData="M45,35 A2,2 0 1,1 44.99,35 Z" />
+    <path
+        android:fillColor="#0B1020"
+        android:pathData="M63,35 A2,2 0 1,1 62.99,35 Z" />
+</vector>
