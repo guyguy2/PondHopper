@@ -1,0 +1,15 @@
+Pond Hopper is a 16-bit arcade river-crossing game built for crisp mobile play. Dodge five lanes of oncoming highway traffic, ride diving turtles and drifting logs across rushing river currents, and reach all five home bays before time runs out.
+
+TWO GAME MODES
+- Arcade 16-Bit Mode (Default): Hop across five vibrant biomes - Sunny Meadow, Twilight Suburb, Autumn Timber, Cyber Overpass, and Stormy Bayou. Charge two-tile Super-Hops with Golden Dragonflies, chain rapid forward hops for combo multipliers, and grab Clock Beetles for bonus time.
+- Classic 1981 Mode: Pure coin-op grid rules with tight river alignment, single-tile hops, progressive snakes, alligators, otters, and peeking bay crocs tracked on a dedicated Classic High Score.
+
+CONTROLS & ACCESSIBILITY
+- Three Touch Control Presets: Play in a dedicated bottom thumb deck so your hand never covers the frog - choose Swipe + Tap, Virtual D-Pad, or Tap Zones, plus full hardware keyboard support.
+- Crisp Audio & Haptics: Chiptune music and synthesized arcade SFX with independent Sound, Music, Haptics, and Reduced Motion toggles.
+- Instant Auto-Pause: Automatically pauses when switching apps or pressing Back, preserving your run cleanly.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Your Arcade and Classic high scores stay privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/PondHopper
