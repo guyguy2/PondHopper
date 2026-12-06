@@ -1,4 +1,4 @@
-# Pond Hopper - Google Play Store Listing & App Content Reference (`en-US`)
+# Frog Hopper - Google Play Store Listing & App Content Reference (`en-US`)
 
 - **Package:** `com.happypuppy.pondhopper`
 - **App type:** Game · Free
@@ -13,7 +13,7 @@
 
 ### App name (11 / 30 chars)
 ```text
-Pond Hopper
+Frog Hopper
 ```
 
 ### Short description (73 / 80 chars)
@@ -22,7 +22,7 @@ See `short_desc.txt`.
 ### Full description (~1,680 / 4,000 chars)
 See `full_desc.txt`.
 
-### Release notes for `1.0.0 (1)` (~320 / 500 chars)
+### Release notes for `1.0.1 (2)` (~135 / 500 chars)
 See `release_notes.txt`.
 
 ---

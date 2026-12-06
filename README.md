@@ -1,4 +1,4 @@
-# Pond Hopper
+# Frog Hopper
 
 A 16-bit Amiga/SNES-inspired portrait arcade river-crossing game for Android (`com.happypuppy.pondhopper`), built with **libGDX 1.14.2**, **Kotlin**, and a 100% pure-Kotlin deterministic 60 Hz simulation core.
 

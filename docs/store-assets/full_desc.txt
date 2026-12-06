@@ -1,4 +1,4 @@
-Pond Hopper is a 16-bit arcade river-crossing game built for crisp mobile play. Dodge five lanes of oncoming highway traffic, ride diving turtles and drifting logs across rushing river currents, and reach all five home bays before time runs out.
+Frog Hopper is a 16-bit arcade river-crossing game built for crisp mobile play. Dodge five lanes of oncoming highway traffic, ride diving turtles and drifting logs across rushing river currents, and reach all five home bays before time runs out.
 
 TWO GAME MODES
 - Arcade 16-Bit Mode (Default): Hop across five vibrant biomes - Sunny Meadow, Twilight Suburb, Autumn Timber, Cyber Overpass, and Stormy Bayou. Charge two-tile Super-Hops with Golden Dragonflies, chain rapid forward hops for combo multipliers, and grab Clock Beetles for bonus time.

@@ -412,7 +412,7 @@ class PondHudAndModals(
 
         batch.begin()
         batch.draw(sprites.frogHome, 244f, 682f, 52f, 52f)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "POND HOPPER", 270f, 650f, 1.05f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 650f, 1.05f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT ARCADE CROSSING", 270f, 616f, 0.56f, GameUiPalette.ACCENT_PRIMARY)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HIGH ${save.arcadeHighScore}  |  CLASSIC ${save.classicHighScore}", 270f, 566f, 0.54f, GameUiPalette.TEXT_SECONDARY)
@@ -622,7 +622,7 @@ class PondHudAndModals(
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DATA & INFO", 88f, 404f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET HIGH SCORES", btn6.centerX, btn6.centerY, 0.58f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT POND HOPPER", btnAboutFromSettingsRect.centerX, btnAboutFromSettingsRect.centerY, 0.58f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT FROG HOPPER", btnAboutFromSettingsRect.centerX, btnAboutFromSettingsRect.centerY, 0.58f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", btnCloseSettingsRect.centerX, btnCloseSettingsRect.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
         batch.end()
     }
@@ -690,7 +690,7 @@ class PondHudAndModals(
         val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
         batch.draw(sprites.happyPuppyLogo, 270f - logoW * 0.5f, 624f, logoW, logoH)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "POND HOPPER", 270f, 586f, 0.88f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 586f, 0.88f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", 270f, 548f, 0.58f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT RETRO RIVER CROSSING", 270f, 504f, 0.52f, GameUiPalette.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPYPUPPYAPPS", 270f, 476f, 0.52f, GameUiPalette.TEXT_SECONDARY)
@@ -749,7 +749,7 @@ class PondHudAndModals(
             GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS PRESENTS", 270f, 514f, 0.54f, scratch)
 
             scratch.set(GameUiPalette.TEXT_PRIMARY); scratch.a = cAlpha
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "POND HOPPER", 270f, 342f, 1.0f * scale, scratch)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 342f, 1.0f * scale, scratch)
 
             scratch.set(GameUiPalette.TEXT_SECONDARY); scratch.a = cAlpha * 0.85f
             GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP TO SKIP", 270f, 226f, 0.48f, scratch)

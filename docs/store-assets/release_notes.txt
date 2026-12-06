@@ -1,5 +1,3 @@
-Initial 1.0.0 release of Pond Hopper:
-- Two modes: Arcade 16-Bit (5 cycling biomes, Super-Hop leaps, Chain-Hop combos) and Classic 1981
-- Dedicated bottom thumb deck with Swipe + Tap, Virtual D-Pad, and Tap Zones plus keyboard support
-- Chiptune music, arcade SFX, haptics, and Reduced Motion
-- 100% offline, zero ads, and zero tracking
+What's new in 1.0.1 (2):
+- Renamed to Frog Hopper across launcher icon, title screen, and store listing
+- Updated feature graphic and title screenshot
