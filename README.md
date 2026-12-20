@@ -1,5 +1,7 @@
 # Frog Hopper
 
+> Play display name: **Frog Hopper** (repo: `pond-hopper`, package: `com.happypuppy.pondhopper`).
+
 A 16-bit Amiga/SNES-inspired portrait arcade river-crossing game for Android (`com.happypuppy.pondhopper`), built with **libGDX 1.14.2**, **Kotlin**, and a 100% pure-Kotlin deterministic 60 Hz simulation core.
 
 Licensed under the [MIT](LICENSE) License (`Copyright (c) 2026 guyguy2`).
