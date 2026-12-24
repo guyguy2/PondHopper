@@ -693,9 +693,14 @@ class PondHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 586f, 0.88f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", 270f, 548f, 0.58f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT RETRO RIVER CROSSING", 270f, 504f, 0.52f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPYPUPPYAPPS", 270f, 476f, 0.52f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS", 270f, 476f, 0.52f, GameUiPalette.TEXT_SECONDARY)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "OFFLINE-FIRST - NO DATA COLLECTED", 270f, 440f, 0.48f, GameUiPalette.ACCENT_SUCCESS)
+        val trustText = "OFFLINE - AD-FREE - NO DATA COLLECTED"
+        val trustMaxW = 348f
+        sprites.font.data.setScale(0.43f)
+        layout.setText(sprites.font, trustText)
+        val trustScale = if (layout.width > trustMaxW && layout.width > 0f) 0.43f * (trustMaxW / layout.width) else 0.43f
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, trustText, 270f, 440f, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PRIVACY POLICY", btn1.centerX, btn1.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RATE ON GOOGLE PLAY", btn2.centerX, btn2.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "CLOSE", btn3.centerX, btn3.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
