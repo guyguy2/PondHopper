@@ -4,13 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Expressive frog head with transparent cutout eyes & smile (evenOdd) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M42,46 C42,38 47,34 54,34 C61,34 66,38 66,46 L68,58 C68,64 62,68 54,68 C46,68 40,64 40,58 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M43,35 a7,7 0 1 0 0.01,0 Z M65,35 a7,7 0 1 0 0.01,0 Z M36,52 C36,43 44,39 54,39 C64,39 72,43 72,52 C72,60 64,64 54,64 C44,64 36,60 36,52 Z M43,38.8 a3.2,3.2 0 1 1 -0.01,0 Z M65,38.8 a3.2,3.2 0 1 1 -0.01,0 Z M44,53 C47,58 61,58 64,53 C60,55.5 48,55.5 44,53 Z" />
+    <!-- Notched lily-pad base -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M40,56 C34,56 32,64 38,67 L44,64 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M68,56 C74,56 76,64 70,67 L64,64 Z" />
+        android:pathData="M34,67 C42,65 66,65 74,67 C71,73 61,75 56,75 L54,71 L52,75 C47,75 37,73 34,67 Z" />
 </vector>
