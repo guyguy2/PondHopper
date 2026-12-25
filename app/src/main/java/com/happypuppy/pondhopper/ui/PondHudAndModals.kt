@@ -42,12 +42,12 @@ class PondHudAndModals(
         private set
 
     // Shared HUD & bottom control deck hit-rects (reused by PondInputController)
-    val pauseHudRect = HitRect(476f, 902f, 52f, 52f)
-    val superBtnRect = HitRect(434f, 94f, 84f, 84f)
-    val dpadUpRect = HitRect(188f, 172f, 64f, 64f)
-    val dpadDownRect = HitRect(188f, 24f, 64f, 64f)
-    val dpadLeftRect = HitRect(114f, 98f, 64f, 64f)
-    val dpadRightRect = HitRect(262f, 98f, 64f, 64f)
+    val pauseHudRect = HitRect(PondUiControls.PAUSE.x, PondUiControls.PAUSE.y, PondUiControls.PAUSE.w, PondUiControls.PAUSE.h)
+    val superBtnRect = HitRect(PondUiControls.SUPER_HOP.x, PondUiControls.SUPER_HOP.y, PondUiControls.SUPER_HOP.w, PondUiControls.SUPER_HOP.h)
+    val dpadUpRect = HitRect(PondUiControls.DPAD_UP.x, PondUiControls.DPAD_UP.y, PondUiControls.DPAD_UP.w, PondUiControls.DPAD_UP.h)
+    val dpadDownRect = HitRect(PondUiControls.DPAD_DOWN.x, PondUiControls.DPAD_DOWN.y, PondUiControls.DPAD_DOWN.w, PondUiControls.DPAD_DOWN.h)
+    val dpadLeftRect = HitRect(PondUiControls.DPAD_LEFT.x, PondUiControls.DPAD_LEFT.y, PondUiControls.DPAD_LEFT.w, PondUiControls.DPAD_LEFT.h)
+    val dpadRightRect = HitRect(PondUiControls.DPAD_RIGHT.x, PondUiControls.DPAD_RIGHT.y, PondUiControls.DPAD_RIGHT.w, PondUiControls.DPAD_RIGHT.h)
 
     // Modal hit-rects
     private val cardRect = HitRect()
@@ -132,7 +132,7 @@ class PondHudAndModals(
     ): Boolean {
         when (modalScreen) {
             ModalScreen.HOW_TO_PLAY -> {
-                if (btn1.contains(wx, wy)) {
+                if (btn1.contains(wx, wy) || btnModalCloseRect.contains(wx, wy)) {
                     onUiClick()
                     closeModal()
                 }
@@ -147,7 +147,7 @@ class PondHudAndModals(
                     btn5.contains(wx, wy) -> { onUiClick(); onToggleReducedMotion() }
                     btn6.contains(wx, wy) -> { onUiClick(); openModal(ModalScreen.RESET_CONFIRM) }
                     pauseHudRect.contains(wx, wy) -> { onUiClick(); closeModal() } // fallback
-                    btnCloseSettingsRect.contains(wx, wy) -> { onUiClick(); closeModal() }
+                    btnCloseSettingsRect.contains(wx, wy) || btnModalCloseRect.contains(wx, wy) -> { onUiClick(); closeModal() }
                     btnAboutFromSettingsRect.contains(wx, wy) -> { onUiClick(); openModal(ModalScreen.ABOUT) }
                 }
                 return true
@@ -163,7 +163,7 @@ class PondHudAndModals(
                 when {
                     btn1.contains(wx, wy) -> { onUiClick(); onPrivacyPolicy() }
                     btn2.contains(wx, wy) -> { onUiClick(); onRateApp() }
-                    btn3.contains(wx, wy) -> { onUiClick(); closeModal() }
+                    btn3.contains(wx, wy) || btnModalCloseRect.contains(wx, wy) -> { onUiClick(); closeModal() }
                 }
                 return true
             }
@@ -203,6 +203,7 @@ class PondHudAndModals(
 
     private val btnCloseSettingsRect = HitRect()
     private val btnAboutFromSettingsRect = HitRect()
+    private val btnModalCloseRect = HitRect()
 
     private fun renderTopHudAndTimer(
         batch: SpriteBatch,
@@ -224,9 +225,7 @@ class PondHudAndModals(
         // Pause button background
         if (engine.phase == GamePhase.PLAYING) {
             GameUiPrimitives.drawButtonFilled(shapes, pauseHudRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
-            shapes.color = GameUiPalette.TEXT_PRIMARY
-            shapes.rect(pauseHudRect.centerX - 7f, pauseHudRect.centerY - 9f, 5f, 18f)
-            shapes.rect(pauseHudRect.centerX + 2f, pauseHudRect.centerY - 9f, 5f, 18f)
+            PondUiIcons.drawPauseIcon(shapes, pauseHudRect.centerX, pauseHudRect.centerY, GameUiPalette.TEXT_PRIMARY)
         }
 
         // Timer bar
@@ -323,9 +322,13 @@ class PondHudAndModals(
             }
             ControlScheme.VIRTUAL_DPAD -> {
                 drawDirKey(shapes, dpadUpRect)
+                PondUiIcons.drawArrowUpIcon(shapes, dpadUpRect.centerX, dpadUpRect.centerY, GameUiPalette.TEXT_PRIMARY)
                 drawDirKey(shapes, dpadDownRect)
+                PondUiIcons.drawArrowDownIcon(shapes, dpadDownRect.centerX, dpadDownRect.centerY, GameUiPalette.TEXT_PRIMARY)
                 drawDirKey(shapes, dpadLeftRect)
+                PondUiIcons.drawArrowLeftIcon(shapes, dpadLeftRect.centerX, dpadLeftRect.centerY, GameUiPalette.TEXT_PRIMARY)
                 drawDirKey(shapes, dpadRightRect)
+                PondUiIcons.drawArrowRightIcon(shapes, dpadRightRect.centerX, dpadRightRect.centerY, GameUiPalette.TEXT_PRIMARY)
             }
             ControlScheme.TAP_ZONES -> {
                 val maxRight = if (engine.mode == GameMode.ARCADE_16BIT) 420f else 516f
@@ -344,7 +347,9 @@ class PondHudAndModals(
             val charged = engine.superHopCharges > 0
             val bg = if (charged) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
             val border = if (charged) GameUiPalette.TEXT_PRIMARY else GameUiPalette.BORDER_SUBTLE
+            val iconColor = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY
             GameUiPrimitives.drawButtonFilled(shapes, superBtnRect, bg, 18f, border)
+            PondUiIcons.drawLightningIcon(shapes, superBtnRect.centerX, superBtnRect.centerY + 19f, iconColor, 0.85f)
         }
         shapes.end()
 
@@ -355,12 +360,7 @@ class PondHudAndModals(
                 GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP = HOP UP", cx, 198f, 0.55f, GameUiPalette.TEXT_PRIMARY)
                 GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SWIPE ANY DIRECTION", cx, 66f, 0.50f, GameUiPalette.TEXT_SECONDARY)
             }
-            ControlScheme.VIRTUAL_DPAD -> {
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "U", dpadUpRect.centerX, dpadUpRect.centerY, 0.72f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "D", dpadDownRect.centerX, dpadDownRect.centerY, 0.72f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "L", dpadLeftRect.centerX, dpadLeftRect.centerY, 0.72f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "R", dpadRightRect.centerX, dpadRightRect.centerY, 0.72f, GameUiPalette.TEXT_PRIMARY)
-            }
+            ControlScheme.VIRTUAL_DPAD -> Unit
             ControlScheme.TAP_ZONES -> {
                 val maxRight = if (engine.mode == GameMode.ARCADE_16BIT) 420f else 516f
                 val midX = (144f + (maxRight - 120f)) * 0.5f
@@ -374,8 +374,8 @@ class PondHudAndModals(
         if (engine.mode == GameMode.ARCADE_16BIT) {
             val charged = engine.superHopCharges > 0
             val textCol = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SUPER", superBtnRect.centerX, superBtnRect.centerY + 10f, 0.54f, textCol)
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "x${engine.superHopCharges}", superBtnRect.centerX, superBtnRect.centerY - 12f, 0.56f, textCol)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SUPER", superBtnRect.centerX, superBtnRect.centerY - 4f, 0.48f, textCol)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "x${engine.superHopCharges}", superBtnRect.centerX, superBtnRect.centerY - 23f, 0.52f, textCol)
         }
         batch.end()
     }
@@ -406,8 +406,11 @@ class PondHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_SUCCESS, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawButtonFilled(shapes, btn3, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawHelpIcon(shapes, btn3.centerX - 102f, btn3.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn4, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawSettingsGearIcon(shapes, btn4.x + 28f, btn4.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         GameUiPrimitives.drawButtonFilled(shapes, btn5, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawInfoIcon(shapes, btn5.x + 36f, btn5.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.78f)
         shapes.end()
 
         batch.begin()
@@ -423,9 +426,9 @@ class PondHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "CLASSIC 1981", btn2.centerX, btn2.centerY + 8f, 0.72f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "STRICT COIN-OP RULES - BEST STG ${save.bestStageClassic}", btn2.centerX, btn2.centerY - 14f, 0.42f, GameUiPalette.TEXT_SECONDARY)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", btn3.centerX, btn3.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", btn4.centerX, btn4.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", btn5.centerX, btn5.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", btn3.centerX + 12f, btn3.centerY, 0.64f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", btn4.centerX + 14f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", btn5.centerX + 14f, btn5.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PRESET: ${save.controlScheme.label}", 270f, 206f, 0.48f, GameUiPalette.TEXT_SECONDARY)
         batch.end()
     }
@@ -442,7 +445,10 @@ class PondHudAndModals(
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
 
         btn1.set(120f, 204f, 300f, 54f)
+        btnModalCloseRect.set(PondUiControls.HOW_TO_PLAY_CLOSE.x, PondUiControls.HOW_TO_PLAY_CLOSE.y, PondUiControls.HOW_TO_PLAY_CLOSE.w, PondUiControls.HOW_TO_PLAY_CLOSE.h)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawCloseIcon(shapes, btnModalCloseRect.centerX, btnModalCloseRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.90f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 562f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 438f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 314f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
@@ -450,7 +456,7 @@ class PondHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", 270f, 718f, 0.90f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", 270f, btnModalCloseRect.centerY, 0.78f, GameUiPalette.TEXT_PRIMARY)
 
         // Card 1
         batch.draw(sprites.carYellow, 100f, 602f, 44f, 28f)
@@ -512,8 +518,11 @@ class PondHudAndModals(
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_PRIMARY, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawRestartIcon(shapes, btn2.x + 34f, btn2.centerY, GameUiPalette.ACCENT_PRIMARY, 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn3, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawSettingsGearIcon(shapes, btn3.x + 34f, btn3.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn4, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawHomeIcon(shapes, btn4.x + 34f, btn4.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.85f)
         shapes.end()
 
         batch.begin()
@@ -521,9 +530,9 @@ class PondHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "${engine.mode.label} - SCORE ${engine.score}", 270f, 606f, 0.54f, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESUME", btn1.centerX, btn1.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART", btn2.centerX, btn2.centerY, 0.68f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", btn3.centerX, btn3.centerY, 0.68f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", btn4.centerX, btn4.centerY, 0.68f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART", btn2.centerX + 12f, btn2.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", btn3.centerX + 12f, btn3.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", btn4.centerX + 12f, btn4.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -549,6 +558,7 @@ class PondHudAndModals(
         GameUiPrimitives.drawRoundedRectFilled(shapes, 94f, 404f, 352f, 174f, 12f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_SUCCESS, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawHomeIcon(shapes, btn2.x + 34f, btn2.centerY, GameUiPalette.TEXT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.85f)
         shapes.end()
 
         batch.begin()
@@ -572,7 +582,7 @@ class PondHudAndModals(
         GameUiPrimitives.drawRightText(batch, sprites.font, layout, "x${engine.bestComboThisRun}", 426f, 428f, 0.62f, GameUiPalette.ACCENT_WARN)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PLAY AGAIN", btn1.centerX, btn1.centerY, 0.76f, GameUiPalette.BUTTON_TEXT_DARK)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", btn2.centerX, btn2.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "MAIN MENU", btn2.centerX + 12f, btn2.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -596,39 +606,47 @@ class PondHudAndModals(
         btn6.set(86f, 336f, 368f, 48f) // Reset High Scores
         btnAboutFromSettingsRect.set(86f, 278f, 368f, 48f) // About
         btnCloseSettingsRect.set(120f, 150f, 300f, 54f) // Done
+        btnModalCloseRect.set(PondUiControls.SETTINGS_CLOSE.x, PondUiControls.SETTINGS_CLOSE.y, PondUiControls.SETTINGS_CLOSE.w, PondUiControls.SETTINGS_CLOSE.h)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawCloseIcon(shapes, btnModalCloseRect.centerX, btnModalCloseRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.90f)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawSpeakerIcon(shapes, btn1.x + 26f, btn1.centerY, if (save.soundEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, muted = !save.soundEnabled, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawMusicIcon(shapes, btn2.x + 26f, btn2.centerY, if (save.musicEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, muted = !save.musicEnabled, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn3, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawHapticsIcon(shapes, btn3.x + 26f, btn3.centerY, if (save.hapticsEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, GameUiPalette.SURFACE_ELEVATED, muted = !save.hapticsEnabled, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn4, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawButtonFilled(shapes, btn5, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawMotionIcon(shapes, btn5.x + 26f, btn5.centerY, if (save.reducedMotion) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, reduced = save.reducedMotion, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn6, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawButtonFilled(shapes, btnAboutFromSettingsRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawInfoIcon(shapes, btnAboutFromSettingsRect.x + 26f, btnAboutFromSettingsRect.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, 0.82f)
         GameUiPrimitives.drawButtonFilled(shapes, btnCloseSettingsRect, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", 270f, 804f, 0.90f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", 270f, btnModalCloseRect.centerY, 0.86f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "AUDIO & FEEDBACK", 88f, 764f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
-        drawToggleRow(batch, btn1, "SOUND EFFECTS", save.soundEnabled)
-        drawToggleRow(batch, btn2, "MUSIC", save.musicEnabled)
-        drawToggleRow(batch, btn3, "HAPTICS", save.hapticsEnabled)
+        drawToggleRow(batch, btn1, "SOUND EFFECTS", save.soundEnabled, leftOffset = 46f)
+        drawToggleRow(batch, btn2, "MUSIC", save.musicEnabled, leftOffset = 46f)
+        drawToggleRow(batch, btn3, "HAPTICS", save.hapticsEnabled, leftOffset = 46f)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CONTROLS & ACCESSIBILITY", 88f, 560f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "TOUCH PRESET", btn4.x + 14f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawRightText(batch, sprites.font, layout, save.controlScheme.label, btn4.x + btn4.w - 14f, btn4.centerY, 0.54f, GameUiPalette.ACCENT_PRIMARY)
-        drawToggleRow(batch, btn5, "REDUCED MOTION", save.reducedMotion)
+        drawToggleRow(batch, btn5, "REDUCED MOTION", save.reducedMotion, leftOffset = 46f)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DATA & INFO", 88f, 404f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET HIGH SCORES", btn6.centerX, btn6.centerY, 0.58f, GameUiPalette.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT FROG HOPPER", btnAboutFromSettingsRect.centerX, btnAboutFromSettingsRect.centerY, 0.58f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT FROG HOPPER", btnAboutFromSettingsRect.centerX + 12f, btnAboutFromSettingsRect.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", btnCloseSettingsRect.centerX, btnCloseSettingsRect.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
         batch.end()
     }
 
-    private fun drawToggleRow(batch: SpriteBatch, rect: HitRect, label: String, on: Boolean) {
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, label, rect.x + 14f, rect.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+    private fun drawToggleRow(batch: SpriteBatch, rect: HitRect, label: String, on: Boolean, leftOffset: Float = 14f) {
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, label, rect.x + leftOffset, rect.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         val valText = if (on) "ON" else "OFF"
         val valColor = if (on) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY
         GameUiPrimitives.drawRightText(batch, sprites.font, layout, valText, rect.x + rect.w - 14f, rect.centerY, 0.58f, valColor)
@@ -677,8 +695,11 @@ class PondHudAndModals(
         btn1.set(96f, 344f, 348f, 52f) // Privacy Policy
         btn2.set(96f, 280f, 348f, 52f) // Rate on Play
         btn3.set(120f, 206f, 300f, 54f) // Close
+        btnModalCloseRect.set(PondUiControls.ABOUT_CLOSE.x, PondUiControls.ABOUT_CLOSE.y, PondUiControls.ABOUT_CLOSE.w, PondUiControls.ABOUT_CLOSE.h)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
+        GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
+        PondUiIcons.drawCloseIcon(shapes, btnModalCloseRect.centerX, btnModalCloseRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.90f)
         GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 420f, 372f, 40f, 20f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
