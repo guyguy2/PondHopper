@@ -256,6 +256,28 @@ object PondUiIcons {
         }
     }
 
+    fun drawGamepadIcon(shapes: ShapeRenderer, cx: Float, cy: Float, color: Color, bgCutout: Color, scale: Float = 1f) {
+        shapes.color = color
+        shapes.circle(cx - 7.5f * scale, cy - 1.5f * scale, 5.8f * scale, 16)
+        shapes.circle(cx + 7.5f * scale, cy - 1.5f * scale, 5.8f * scale, 16)
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            cx - 9.2f * scale,
+            cy - 4.0f * scale,
+            18.4f * scale,
+            10.6f * scale,
+            4.0f * scale,
+            color,
+        )
+        shapes.color = bgCutout
+        val dpadCx = cx - 6.0f * scale
+        val dpadCy = cy + 0.4f * scale
+        shapes.rect(dpadCx - 3.1f * scale, dpadCy - 1.05f * scale, 6.2f * scale, 2.1f * scale)
+        shapes.rect(dpadCx - 1.05f * scale, dpadCy - 3.1f * scale, 2.1f * scale, 6.2f * scale)
+        shapes.circle(cx + 4.4f * scale, cy - 1.2f * scale, 1.65f * scale, 10)
+        shapes.circle(cx + 7.6f * scale, cy + 1.8f * scale, 1.65f * scale, 10)
+    }
+
     private fun sampleLutCos(deg: Float): Float {
         var wrapped = deg % 360f
         if (wrapped < 0f) wrapped += 360f

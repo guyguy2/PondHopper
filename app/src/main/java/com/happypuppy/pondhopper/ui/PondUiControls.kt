@@ -205,6 +205,50 @@ object PondUiControls {
     val DPAD_LEFT = PondUiControlSpec("dpad_left", "dpad", PondControlTier.ICON_ONLY, "Hop left", 114f, 98f, 64f, 64f)
     val DPAD_RIGHT = PondUiControlSpec("dpad_right", "dpad", PondControlTier.ICON_ONLY, "Hop right", 262f, 98f, 64f, 64f)
 
+    // Tap-zone deck (Arcade default geometry derived from PondTapZoneLayout)
+    private val tapZoneHalfH = PondTapZoneLayout.halfHeight(PondTapZoneLayout.DEFAULT_TOTAL_H)
+    private val tapZoneMidW = PondTapZoneLayout.midWidth(GameMode.ARCADE_16BIT)
+    val TAP_ZONE_LEFT = PondUiControlSpec(
+        "tap_zone_left",
+        "tap_zones",
+        PondControlTier.ICON_ONLY,
+        "Hop left",
+        PondTapZoneLayout.LEFT_X,
+        PondTapZoneLayout.DEFAULT_BOTTOM_Y,
+        PondTapZoneLayout.SIDE_W,
+        PondTapZoneLayout.DEFAULT_TOTAL_H,
+    )
+    val TAP_ZONE_UP = PondUiControlSpec(
+        "tap_zone_up",
+        "tap_zones",
+        PondControlTier.ICON_ONLY,
+        "Hop up",
+        PondTapZoneLayout.midX(),
+        PondTapZoneLayout.DEFAULT_BOTTOM_Y + tapZoneHalfH + PondTapZoneLayout.GAP,
+        tapZoneMidW,
+        tapZoneHalfH,
+    )
+    val TAP_ZONE_DOWN = PondUiControlSpec(
+        "tap_zone_down",
+        "tap_zones",
+        PondControlTier.ICON_ONLY,
+        "Hop down",
+        PondTapZoneLayout.midX(),
+        PondTapZoneLayout.DEFAULT_BOTTOM_Y,
+        tapZoneMidW,
+        tapZoneHalfH,
+    )
+    val TAP_ZONE_RIGHT = PondUiControlSpec(
+        "tap_zone_right",
+        "tap_zones",
+        PondControlTier.ICON_ONLY,
+        "Hop right",
+        PondTapZoneLayout.rightX(GameMode.ARCADE_16BIT),
+        PondTapZoneLayout.DEFAULT_BOTTOM_Y,
+        PondTapZoneLayout.SIDE_W,
+        PondTapZoneLayout.DEFAULT_TOTAL_H,
+    )
+
     // Title modal
     val TITLE_ARCADE = PondUiControlSpec("title_arcade", "title", PondControlTier.TEXT_CTA, "Play Arcade 16-Bit", 84f, 498f, 372f, 68f)
     val TITLE_CLASSIC = PondUiControlSpec("title_classic", "title", PondControlTier.TEXT_CTA, "Play Classic 1981", 84f, 418f, 372f, 68f)
@@ -231,7 +275,7 @@ object PondUiControls {
     val SETTINGS_SOUND = PondUiControlSpec("settings_sound", "settings", PondControlTier.ICON_AND_LABEL, "Toggle sound effects", 80f, 702f, 380f, 64f)
     val SETTINGS_MUSIC = PondUiControlSpec("settings_music", "settings", PondControlTier.ICON_AND_LABEL, "Toggle music", 80f, 630f, 380f, 64f)
     val SETTINGS_HAPTICS = PondUiControlSpec("settings_haptics", "settings", PondControlTier.ICON_AND_LABEL, "Toggle haptics", 80f, 558f, 380f, 64f)
-    val SETTINGS_CONTROLS = PondUiControlSpec("settings_controls", "settings", PondControlTier.TEXT_CTA, "Cycle touch preset", 80f, 458f, 380f, 64f)
+    val SETTINGS_CONTROLS = PondUiControlSpec("settings_controls", "settings", PondControlTier.ICON_AND_LABEL, "Cycle touch preset", 80f, 458f, 380f, 64f)
     val SETTINGS_REDUCED_MOTION = PondUiControlSpec("settings_reduced_motion", "settings", PondControlTier.ICON_AND_LABEL, "Toggle reduced motion", 80f, 386f, 380f, 64f)
     val SETTINGS_RESET = PondUiControlSpec("settings_reset", "settings", PondControlTier.TEXT_CTA, "Reset high scores", 80f, 286f, 380f, 64f)
     val SETTINGS_ABOUT = PondUiControlSpec("settings_about", "settings", PondControlTier.ICON_AND_LABEL, "About Frog Hopper", 80f, 214f, 380f, 64f)
@@ -254,6 +298,10 @@ object PondUiControls {
         DPAD_DOWN,
         DPAD_LEFT,
         DPAD_RIGHT,
+        TAP_ZONE_LEFT,
+        TAP_ZONE_UP,
+        TAP_ZONE_DOWN,
+        TAP_ZONE_RIGHT,
         TITLE_ARCADE,
         TITLE_CLASSIC,
         TITLE_HOW_TO_PLAY,

@@ -1,5 +1,7 @@
 package com.happypuppy.pondhopper.ui
 
+import com.happypuppy.pondhopper.sim.GameMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -75,5 +77,69 @@ class UiIconControlsTest {
         val src = (candidates.firstOrNull { it.exists() } ?: error("PondUiControls.kt not found")).readText()
         assertFalse(src.contains("import com.badlogic.gdx."))
         assertFalse(src.contains("import android."))
+    }
+
+    @Test
+    fun tapZonesAreIconOnlyAndMatchLayoutWithSuperHopClearance() {
+        val left = PondUiControls.TAP_ZONE_LEFT
+        val up = PondUiControls.TAP_ZONE_UP
+        val down = PondUiControls.TAP_ZONE_DOWN
+        val right = PondUiControls.TAP_ZONE_RIGHT
+        val allTapZones = listOf(left, up, down, right)
+
+        for (zone in allTapZones) {
+            assertEquals("${zone.id} must be ICON_ONLY", PondControlTier.ICON_ONLY, zone.tier)
+            assertTrue("${zone.id} must be in PondUiControls.all", PondUiControls.all.contains(zone))
+        }
+
+        val halfH = PondTapZoneLayout.halfHeight(PondTapZoneLayout.DEFAULT_TOTAL_H)
+        assertEquals(PondTapZoneLayout.LEFT_X, left.x, 0.01f)
+        assertEquals(PondTapZoneLayout.DEFAULT_BOTTOM_Y, left.y, 0.01f)
+        assertEquals(PondTapZoneLayout.SIDE_W, left.w, 0.01f)
+        assertEquals(PondTapZoneLayout.DEFAULT_TOTAL_H, left.h, 0.01f)
+        assertEquals(PondTapZoneLayout.midX(), up.x, 0.01f)
+        assertEquals(PondTapZoneLayout.DEFAULT_BOTTOM_Y + halfH + PondTapZoneLayout.GAP, up.y, 0.01f)
+        assertEquals(PondTapZoneLayout.midWidth(GameMode.ARCADE_16BIT), up.w, 0.01f)
+        assertEquals(halfH, up.h, 0.01f)
+        assertEquals(PondTapZoneLayout.midX(), down.x, 0.01f)
+        assertEquals(PondTapZoneLayout.DEFAULT_BOTTOM_Y, down.y, 0.01f)
+        assertEquals(PondTapZoneLayout.rightX(GameMode.ARCADE_16BIT), right.x, 0.01f)
+        assertEquals(PondTapZoneLayout.SIDE_W, right.w, 0.01f)
+
+        assertTrue(up.centerY > down.centerY)
+        assertTrue(left.centerX < up.centerX)
+        assertTrue(right.centerX > up.centerX)
+        assertTrue(
+            "TAP_ZONE_RIGHT (${right.right}) must leave >= ${PondUiControls.MIN_GAP}u gap before SUPER_HOP (${PondUiControls.SUPER_HOP.x})",
+            PondUiControls.SUPER_HOP.x - right.right >= PondUiControls.MIN_GAP,
+        )
+    }
+
+    @Test
+    fun superHopAndSettingsControlsAreIconBased() {
+        assertEquals(PondControlTier.ICON_AND_LABEL, PondUiControls.SUPER_HOP.tier)
+        assertEquals(PondControlTier.ICON_AND_LABEL, PondUiControls.SETTINGS_CONTROLS.tier)
+    }
+
+    @Test
+    fun hudUsesIconsForTapZonesSuperHopAndSettingsControls() {
+        val candidates = listOf(
+            java.io.File("src/main/java/com/happypuppy/pondhopper/ui/PondHudAndModals.kt"),
+            java.io.File("app/src/main/java/com/happypuppy/pondhopper/ui/PondHudAndModals.kt"),
+        )
+        val src = (candidates.firstOrNull { it.exists() } ?: error("PondHudAndModals.kt not found")).readText()
+
+        assertTrue(src.contains("PondUiIcons.drawArrowLeftIcon"))
+        assertTrue(src.contains("PondUiIcons.drawArrowUpIcon"))
+        assertTrue(src.contains("PondUiIcons.drawArrowDownIcon"))
+        assertTrue(src.contains("PondUiIcons.drawArrowRightIcon"))
+        assertTrue(src.contains("PondUiIcons.drawLightningIcon"))
+        assertTrue(src.contains("PondUiIcons.drawGamepadIcon"))
+
+        assertFalse("TAP_ZONES must not render plain-text LEFT label", src.contains("\"LEFT\""))
+        assertFalse("TAP_ZONES must not render plain-text UP label", src.contains("\"UP\""))
+        assertFalse("TAP_ZONES must not render plain-text DOWN label", src.contains("\"DOWN\""))
+        assertFalse("TAP_ZONES must not render plain-text RIGHT label", src.contains("\"RIGHT\""))
+        assertFalse("SUPER_HOP must not render plain-text SUPER label", src.contains("\"SUPER\""))
     }
 }

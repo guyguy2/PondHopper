@@ -400,10 +400,15 @@ class PondHudAndModals(
                 val rightX = PondTapZoneLayout.rightX(engine.mode)
                 val halfH = PondTapZoneLayout.halfHeight(deckH)
                 val upY = deckBottom + halfH + PondTapZoneLayout.GAP
-                GameUiPrimitives.drawRoundedRectFilled(shapes, leftX, deckBottom, sideW, deckH, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, upY, midW, halfH, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, deckBottom, midW, halfH, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, rightX, deckBottom, sideW, deckH, 12f, GameUiPalette.SURFACE_ELEVATED)
+                val midCy = deckBottom + deckH * 0.5f
+                drawTapZoneKey(shapes, leftX, deckBottom, sideW, deckH)
+                PondUiIcons.drawArrowLeftIcon(shapes, leftX + sideW * 0.5f, midCy, GameUiPalette.TEXT_PRIMARY, 1.35f)
+                drawTapZoneKey(shapes, midX, upY, midW, halfH)
+                PondUiIcons.drawArrowUpIcon(shapes, midX + midW * 0.5f, upY + halfH * 0.5f, GameUiPalette.TEXT_PRIMARY, 1.35f)
+                drawTapZoneKey(shapes, midX, deckBottom, midW, halfH)
+                PondUiIcons.drawArrowDownIcon(shapes, midX + midW * 0.5f, deckBottom + halfH * 0.5f, GameUiPalette.TEXT_PRIMARY, 1.35f)
+                drawTapZoneKey(shapes, rightX, deckBottom, sideW, deckH)
+                PondUiIcons.drawArrowRightIcon(shapes, rightX + sideW * 0.5f, midCy, GameUiPalette.TEXT_PRIMARY, 1.35f)
             }
         }
 
@@ -412,8 +417,20 @@ class PondHudAndModals(
             val bg = if (charged) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.SURFACE_ELEVATED
             val border = if (charged) GameUiPalette.TEXT_PRIMARY else GameUiPalette.BORDER_SUBTLE
             val iconColor = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY
+            val pillBg = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.SURFACE_CARD
+            val pillW = 42f
+            val pillH = 22f
             GameUiPrimitives.drawButtonFilled(shapes, superBtnRect, bg, 18f, border)
-            PondUiIcons.drawLightningIcon(shapes, superBtnRect.centerX, superBtnRect.centerY + 19f, iconColor, 0.85f)
+            PondUiIcons.drawLightningIcon(shapes, superBtnRect.centerX, superBtnRect.centerY + 11f, iconColor, 1.50f)
+            GameUiPrimitives.drawRoundedRectFilled(
+                shapes,
+                superBtnRect.centerX - pillW * 0.5f,
+                superBtnRect.centerY - 33f,
+                pillW,
+                pillH,
+                pillH * 0.5f,
+                pillBg,
+            )
         }
         shapes.end()
 
@@ -425,36 +442,28 @@ class PondHudAndModals(
                 GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SWIPE ANY DIRECTION", cx, deckBottom + deckH * 0.20f, 0.50f, GameUiPalette.TEXT_SECONDARY)
             }
             ControlScheme.VIRTUAL_DPAD -> Unit
-            ControlScheme.TAP_ZONES -> {
-                val leftCx = PondTapZoneLayout.LEFT_X + PondTapZoneLayout.SIDE_W * 0.5f
-                val midCx = PondTapZoneLayout.midX() + PondTapZoneLayout.midWidth(engine.mode) * 0.5f
-                val rightCx = PondTapZoneLayout.rightX(engine.mode) + PondTapZoneLayout.SIDE_W * 0.5f
-                val halfH = PondTapZoneLayout.halfHeight(deckH)
-                val upCy = deckBottom + halfH + PondTapZoneLayout.GAP + halfH * 0.5f
-                val downCy = deckBottom + halfH * 0.5f
-                val midCy = deckBottom + deckH * 0.5f
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "LEFT", leftCx, midCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "UP", midCx, upCy, 0.62f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DOWN", midCx, downCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RIGHT", rightCx, midCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
-            }
+            ControlScheme.TAP_ZONES -> Unit
         }
 
         if (engine.mode == GameMode.ARCADE_16BIT) {
             val charged = engine.superHopCharges > 0
-            val textCol = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY
+            val badgeTextCol = if (charged) GameUiPalette.ACCENT_PRIMARY else GameUiPalette.TEXT_SECONDARY
             if (engine.superHopCharges != cachedSuper) {
                 cachedSuper = engine.superHopCharges
                 cachedSuperText = "x$cachedSuper"
             }
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SUPER", superBtnRect.centerX, superBtnRect.centerY - 4f, 0.48f, textCol)
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, cachedSuperText, superBtnRect.centerX, superBtnRect.centerY - 23f, 0.52f, textCol)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, cachedSuperText, superBtnRect.centerX, superBtnRect.centerY - 22f, 0.50f, badgeTextCol)
         }
         batch.end()
     }
 
     private fun drawDirKey(shapes: ShapeRenderer, rect: HitRect) {
         GameUiPrimitives.drawButtonFilled(shapes, rect, GameUiPalette.SURFACE_ELEVATED, 14f, GameUiPalette.BORDER_SUBTLE)
+    }
+
+    private fun drawTapZoneKey(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float) {
+        GameUiPrimitives.drawRoundedRectFilled(shapes, x - 1.5f, y - 1.5f, w + 3f, h + 3f, 13.5f, GameUiPalette.BORDER_SUBTLE)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, x, y, w, h, 12f, GameUiPalette.SURFACE_ELEVATED)
     }
 
     private fun renderTitleModal(
@@ -691,6 +700,7 @@ class PondHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, btn3, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
         PondUiIcons.drawHapticsIcon(shapes, btn3.x + 26f, btn3.centerY, if (save.hapticsEnabled) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, GameUiPalette.SURFACE_ELEVATED, muted = !save.hapticsEnabled, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn4, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_PRIMARY)
+        PondUiIcons.drawGamepadIcon(shapes, btn4.x + 26f, btn4.centerY, GameUiPalette.ACCENT_PRIMARY, GameUiPalette.SURFACE_ELEVATED, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn5, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
         PondUiIcons.drawMotionIcon(shapes, btn5.x + 26f, btn5.centerY, if (save.reducedMotion) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.TEXT_SECONDARY, reduced = save.reducedMotion, scale = 0.85f)
         GameUiPrimitives.drawButtonFilled(shapes, btn6, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.ACCENT_DANGER)
@@ -707,8 +717,8 @@ class PondHudAndModals(
         drawToggleRow(batch, btn3, "HAPTICS", save.hapticsEnabled, leftOffset = 46f)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CONTROLS & ACCESSIBILITY", 82f, 540f, 0.46f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "TOUCH PRESET", btn4.x + 14f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawRightText(batch, sprites.font, layout, save.controlScheme.label, btn4.x + btn4.w - 14f, btn4.centerY, 0.54f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "TOUCH PRESET", btn4.x + 46f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawRightText(batch, sprites.font, layout, save.controlScheme.label, btn4.x + btn4.w - 14f, btn4.centerY, 0.52f, GameUiPalette.ACCENT_PRIMARY)
         drawToggleRow(batch, btn5, "REDUCED MOTION", save.reducedMotion, leftOffset = 46f)
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DATA & INFO", 82f, 368f, 0.46f, GameUiPalette.ACCENT_PRIMARY)

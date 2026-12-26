@@ -1,6 +1,7 @@
 package com.happypuppy.pondhopper.ui
 
 import com.happypuppy.pondhopper.sim.BiomeId
+import com.happypuppy.pondhopper.sim.ControlScheme
 import com.happypuppy.pondhopper.sim.Direction
 import com.happypuppy.pondhopper.sim.GameMode
 import com.happypuppy.pondhopper.sim.PondLayout
@@ -183,5 +184,35 @@ class PondUiLayoutAndHudGuardTest {
         assertFalse(info.systemReducedMotionProvider())
         flag = true
         assertTrue(info.systemReducedMotionProvider())
+    }
+
+    @Test
+    fun `settings touch preset label with leading gamepad icon never overlaps scheme value`() {
+        val advances = loadFontXAdvances()
+        val rowW = PondUiControls.SETTINGS_CONTROLS.w
+        val leftOffset = 46f
+        val rightMargin = 14f
+        val labelWidth = measureWidth(advances, "TOUCH PRESET", 0.56f)
+        for (scheme in ControlScheme.entries) {
+            val valueWidth = measureWidth(advances, scheme.label, 0.52f)
+            val gap = rowW - leftOffset - labelWidth - valueWidth - rightMargin
+            assertTrue(
+                "TOUCH PRESET overlaps '${scheme.label}' (gap=$gap)",
+                gap >= 12f,
+            )
+        }
+    }
+
+    @Test
+    fun `super hop count badge fits cleanly inside button pill width`() {
+        val advances = loadFontXAdvances()
+        val pillW = 42f
+        for (charges in 0..9) {
+            val textWidth = measureWidth(advances, "x$charges", 0.50f)
+            assertTrue(
+                "Badge 'x$charges' width ($textWidth) must leave horizontal padding in ${pillW}u pill",
+                pillW - textWidth >= 16f,
+            )
+        }
     }
 }
