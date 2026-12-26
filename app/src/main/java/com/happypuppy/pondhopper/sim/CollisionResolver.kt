@@ -111,7 +111,8 @@ object CollisionResolver {
         if (row == PondLayout.ROW_HOME_BAYS) {
             frog.ridingEntityId = -1
             val openHalf = bayHalfWidth(mode)
-            for (bay in bays) {
+            for (i in 0 until bays.size) {
+                val bay = bays[i]
                 if (abs(frog.x - bay.centerX) <= openHalf) {
                     if (bay.occupied) {
                         return Resolution.Died(DeathReason.BAY_OCCUPIED)

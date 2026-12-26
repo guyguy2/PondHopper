@@ -94,3 +94,41 @@ object PondSaveCodec {
             fallback
         }
 }
+
+/**
+ * Pure-Kotlin run-best persistence tracker.
+ * Captures pre-run high score at run start so mid-run checkpoints (Pause, Stage Clear,
+ * Restart, Main Menu, OS process kill) persist new bests safely while preserving accurate
+ * "NEW BEST SCORE!" badges on Game Over and preventing Reset High Scores resurrection.
+ */
+class RunBestTracker {
+    var preRunBestScore: Int = 0
+        private set
+    var isNewBestRun: Boolean = false
+        private set
+    var suppressedAfterReset: Boolean = false
+        private set
+
+    fun beginRun(existingBestScore: Int) {
+        preRunBestScore = existingBestScore.coerceAtLeast(0)
+        isNewBestRun = false
+        suppressedAfterReset = false
+    }
+
+    fun onScoresReset() {
+        preRunBestScore = 0
+        isNewBestRun = false
+        suppressedAfterReset = true
+    }
+
+    fun shouldPersist(phase: GamePhase, score: Int, stage: Int): Boolean {
+        if (suppressedAfterReset) return false
+        if (phase == GamePhase.READY) return false
+        return score > 0 || stage > 1
+    }
+
+    fun evaluateGameOverNewBest(score: Int): Boolean {
+        isNewBestRun = !suppressedAfterReset && score > preRunBestScore
+        return isNewBestRun
+    }
+}

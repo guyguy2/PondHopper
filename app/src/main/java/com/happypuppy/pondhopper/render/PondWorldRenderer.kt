@@ -224,12 +224,12 @@ class PondWorldRenderer(
     private fun drawHomeBays(batch: SpriteBatch, engine: PondEngine) {
         val rowY = PondLayout.rowCenterY(PondLayout.ROW_HOME_BAYS)
         // Shrub dividers at left/right edges and between the 5 bays
-        val shrubXs = floatArrayOf(12f, 114f, 218f, 322f, 426f, 528f)
-        for (sx in shrubXs) {
-            drawCentered(batch, sprites.bayShrub, sx, rowY, 46f, 46f)
+        for (i in SHRUB_XS.indices) {
+            drawCentered(batch, sprites.bayShrub, SHRUB_XS[i], rowY, 46f, 46f)
         }
 
-        for (bay in engine.bays) {
+        for (i in 0 until engine.bays.size) {
+            val bay = engine.bays[i]
             drawCentered(batch, sprites.bayLilypad, bay.centerX, rowY, 52f, 52f)
             if (bay.occupied) {
                 drawCentered(batch, sprites.frogHome, bay.centerX, rowY, 36f, 36f)
@@ -503,5 +503,6 @@ class PondWorldRenderer(
     companion object {
         private const val MAX_PARTICLES = 96
         private const val MAX_POPUPS = 16
+        private val SHRUB_XS = floatArrayOf(12f, 114f, 218f, 322f, 426f, 528f)
     }
 }

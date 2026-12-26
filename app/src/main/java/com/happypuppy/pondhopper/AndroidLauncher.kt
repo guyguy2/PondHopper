@@ -15,10 +15,16 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 import com.happypuppy.pondhopper.ui.AppBuildInfo
+import com.happypuppy.pondhopper.ui.SafeAreaInsetsState
 
 class AndroidLauncher : AndroidApplication() {
     @Volatile
     private var firstFrameRendered: Boolean = false
+
+    @Volatile
+    private var cachedSystemReducedMotion: Boolean = false
+
+    private val safeAreaInsets = SafeAreaInsetsState()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -27,6 +33,7 @@ class AndroidLauncher : AndroidApplication() {
             !firstFrameRendered && (SystemClock.uptimeMillis() - splashStartMs) < SPLASH_MAX_HOLD_MS
         }
         super.onCreate(savedInstanceState)
+        cachedSystemReducedMotion = readSystemReducedMotion()
         configureEdgeToEdgeSystemBars()
         val config = AndroidApplicationConfiguration().apply {
             useAccelerometer = false
@@ -36,12 +43,19 @@ class AndroidLauncher : AndroidApplication() {
         initialize(
             PondHopperGdxGame(
                 buildInfo = readBuildInfo(),
+                safeAreaInsets = safeAreaInsets,
                 onRateApp = { openPlayStore() },
                 onPrivacyPolicy = { openPrivacyPolicy() },
                 onFirstFrameRendered = { firstFrameRendered = true },
             ),
             config,
         )
+        attachSafeAreaInsetsListener()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedSystemReducedMotion = readSystemReducedMotion()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -73,6 +87,37 @@ class AndroidLauncher : AndroidApplication() {
                     View.SYSTEM_UI_FLAG_FULLSCREEN or
                     View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 )
+        }
+    }
+
+    private fun attachSafeAreaInsetsListener() {
+        val decor = window.decorView
+        decor.setOnApplyWindowInsetsListener { view, insets ->
+            updateSafeAreaInsets(insets)
+            view.onApplyWindowInsets(insets)
+        }
+        decor.rootWindowInsets?.let { updateSafeAreaInsets(it) }
+        decor.requestApplyInsets()
+    }
+
+    private fun updateSafeAreaInsets(insets: WindowInsets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+            val gestures = insets.getInsets(WindowInsets.Type.mandatorySystemGestures())
+            safeAreaInsets.set(
+                top = cutout.top,
+                bottom = maxOf(cutout.bottom, gestures.bottom),
+                left = cutout.left,
+                right = cutout.right,
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            safeAreaInsets.set(
+                top = cutout?.safeInsetTop ?: 0,
+                bottom = cutout?.safeInsetBottom ?: 0,
+                left = cutout?.safeInsetLeft ?: 0,
+                right = cutout?.safeInsetRight ?: 0,
+            )
         }
     }
 
@@ -126,8 +171,7 @@ class AndroidLauncher : AndroidApplication() {
         return AppBuildInfo(
             versionName = vName,
             versionCode = vCode,
-            systemReducedMotion = readSystemReducedMotion(),
-            systemReducedMotionProvider = ::readSystemReducedMotion,
+            systemReducedMotionProvider = { cachedSystemReducedMotion },
         )
     }
 
@@ -146,6 +190,6 @@ class AndroidLauncher : AndroidApplication() {
 
     companion object {
         private const val SPLASH_MAX_HOLD_MS = 1_200L
-        private const val PRIVACY_POLICY_URL = "https://happypuppyapps.github.io/privacy-policy"
+        private const val PRIVACY_POLICY_URL = "https://guyguy2.github.io/PondHopper/privacy.html"
     }
 }

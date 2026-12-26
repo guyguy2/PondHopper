@@ -43,7 +43,11 @@ class GameRepository(
         val safeScore = score.coerceAtLeast(0)
         val safeStage = stageReached.coerceAtLeast(1)
         val prevHigh = cached.highScoreFor(mode)
+        val prevBestStage = cached.bestStageFor(mode)
         val isNewBest = safeScore > prevHigh
+        if (safeScore <= prevHigh && safeStage <= prevBestStage) {
+            return false
+        }
         update { data ->
             if (mode == GameMode.ARCADE_16BIT) {
                 data.copy(

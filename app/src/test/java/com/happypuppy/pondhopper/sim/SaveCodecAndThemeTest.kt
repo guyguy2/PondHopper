@@ -162,4 +162,35 @@ class SaveCodecAndThemeTest {
         assertEquals(ControlScheme.TAP_ZONES, loaded.controlScheme)
         assertTrue(loaded.reducedMotion)
     }
+
+    @Test
+    fun `run best tracker persists mid-run progress and preserves new-best badge without resurrecting reset scores`() {
+        val tracker = RunBestTracker()
+        tracker.beginRun(existingBestScore = 1_000)
+
+        // READY or zero-progress stage 1 does not trigger pointless writes
+        assertFalse(tracker.shouldPersist(GamePhase.READY, score = 1_500, stage = 2))
+        assertFalse(tracker.shouldPersist(GamePhase.PLAYING, score = 0, stage = 1))
+
+        // Surpassing high score mid-run on Pause, StageClear, Restart, or Exit must persist
+        assertTrue(tracker.shouldPersist(GamePhase.PLAYING, score = 1_400, stage = 1))
+        assertTrue(tracker.shouldPersist(GamePhase.PAUSED, score = 1_400, stage = 2))
+        assertTrue(tracker.shouldPersist(GamePhase.STAGE_CLEAR, score = 2_200, stage = 2))
+
+        // Even if mid-run pause already persisted 1_400 to storage, Game Over still detects NEW BEST vs pre-run 1_000
+        assertTrue(tracker.evaluateGameOverNewBest(score = 1_400))
+        assertTrue(tracker.isNewBestRun)
+
+        // Resetting high scores while paused suppresses persisting the stale paused run
+        tracker.beginRun(existingBestScore = 500)
+        assertTrue(tracker.shouldPersist(GamePhase.PAUSED, score = 3_000, stage = 3))
+        tracker.onScoresReset()
+        assertFalse("Reset scores must not be resurrected by paused run", tracker.shouldPersist(GamePhase.PAUSED, score = 3_000, stage = 3))
+        assertFalse(tracker.evaluateGameOverNewBest(score = 3_000))
+
+        // Starting a fresh run clears suppression and tracks normally again
+        tracker.beginRun(existingBestScore = 0)
+        assertTrue(tracker.shouldPersist(GamePhase.PLAYING, score = 120, stage = 1))
+        assertTrue(tracker.evaluateGameOverNewBest(score = 120))
+    }
 }

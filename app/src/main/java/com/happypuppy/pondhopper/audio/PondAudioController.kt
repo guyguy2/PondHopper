@@ -49,6 +49,13 @@ class PondAudioController : Disposable {
         hurryMusic = loadMusic("music/hurry_theme.wav")
     }
 
+    internal fun attachMusicForTest(title: Music?, crossing: Music?, hurry: Music?) {
+        titleMusic = title
+        crossingMusic = crossing
+        hurryMusic = hurry
+        currentTrack = Track.NONE
+    }
+
     private fun loadMusic(path: String): Music =
         Gdx.audio.newMusic(Gdx.files.internal(path)).apply {
             isLooping = true
@@ -131,20 +138,11 @@ class PondAudioController : Disposable {
         timerLow: Boolean,
         musicEnabled: Boolean,
     ) {
-        if (splashActive || !musicEnabled || phase == GamePhase.PAUSED || phase == GamePhase.GAME_OVER) {
-            stopAllMusic()
-            return
-        }
-
-        val desired = when (phase) {
-            GamePhase.READY -> Track.TITLE
-            GamePhase.PLAYING -> if (timerLow) Track.HURRY else Track.CROSSING
-            GamePhase.STAGE_CLEAR -> Track.TITLE
-            GamePhase.PAUSED, GamePhase.GAME_OVER -> Track.NONE
-        }
-
+        val desired = desiredTrack(splashActive, phase, timerLow, musicEnabled)
         if (desired == currentTrack) return
-        stopAllMusic()
+        if (currentTrack != Track.NONE) {
+            stopAllMusic()
+        }
         currentTrack = desired
         when (desired) {
             Track.TITLE -> titleMusic?.play()
@@ -155,16 +153,16 @@ class PondAudioController : Disposable {
     }
 
     fun pauseMusic() {
-        titleMusic?.pause()
-        crossingMusic?.pause()
-        hurryMusic?.pause()
+        titleMusic?.let { if (it.isPlaying) it.pause() }
+        crossingMusic?.let { if (it.isPlaying) it.pause() }
+        hurryMusic?.let { if (it.isPlaying) it.pause() }
         currentTrack = Track.NONE
     }
 
     private fun stopAllMusic() {
-        titleMusic?.stop()
-        crossingMusic?.stop()
-        hurryMusic?.stop()
+        titleMusic?.let { if (it.isPlaying) it.stop() }
+        crossingMusic?.let { if (it.isPlaying) it.stop() }
+        hurryMusic?.let { if (it.isPlaying) it.stop() }
         currentTrack = Track.NONE
     }
 
@@ -203,5 +201,22 @@ class PondAudioController : Disposable {
 
     companion object {
         private const val COOLDOWN_MS = 45L
+
+        fun desiredTrack(
+            splashActive: Boolean,
+            phase: GamePhase,
+            timerLow: Boolean,
+            musicEnabled: Boolean,
+        ): Track {
+            if (splashActive || !musicEnabled || phase == GamePhase.PAUSED || phase == GamePhase.GAME_OVER) {
+                return Track.NONE
+            }
+            return when (phase) {
+                GamePhase.READY -> Track.TITLE
+                GamePhase.PLAYING -> if (timerLow) Track.HURRY else Track.CROSSING
+                GamePhase.STAGE_CLEAR -> Track.TITLE
+                GamePhase.PAUSED, GamePhase.GAME_OVER -> Track.NONE
+            }
+        }
     }
 }

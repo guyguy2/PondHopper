@@ -68,4 +68,59 @@ class R8AndEdgeToEdgeGuardTest {
             !stylesV35Xml.contains("android:navigationBarColor"),
         )
     }
+
+    @Test
+    fun androidLauncherPrivacyPolicyUrlMatchesStoreListing() {
+        val appDir = resolveAppDir()
+        val repoRoot = appDir.parentFile ?: appDir
+        val storeListing = File(repoRoot, "docs/store-assets/store_listing.md").readText()
+        val urlRegex = Regex("""Privacy Policy URL:\*\*\s*`([^`]+)`""")
+        val expectedUrl = urlRegex.find(storeListing)?.groupValues?.get(1)
+            ?: error("Privacy Policy URL not found in docs/store-assets/store_listing.md")
+
+        val launcherSrc = File(appDir, "src/main/java/com/happypuppy/pondhopper/AndroidLauncher.kt").readText()
+        assertTrue(
+            "AndroidLauncher.kt PRIVACY_POLICY_URL must match $expectedUrl",
+            launcherSrc.contains("PRIVACY_POLICY_URL = \"$expectedUrl\""),
+        )
+    }
+
+    @Test
+    fun androidLauncherCachesReducedMotionInsteadOfPerFrameIpc() {
+        val launcherSrc = File(resolveAppDir(), "src/main/java/com/happypuppy/pondhopper/AndroidLauncher.kt").readText()
+        assertTrue(
+            "AndroidLauncher.kt must not pass ::readSystemReducedMotion directly (per-frame IPC)",
+            !launcherSrc.contains("::readSystemReducedMotion"),
+        )
+        assertTrue(
+            "AndroidLauncher.kt must cache system reduced motion in a @Volatile field refreshed in onResume",
+            launcherSrc.contains("cachedSystemReducedMotion") && launcherSrc.contains("override fun onResume()"),
+        )
+    }
+
+    @Test
+    fun manifestDeclaresGameCategoryAndSmallestScreenSize() {
+        val manifestXml = File(resolveAppDir(), "src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "AndroidManifest.xml must declare android:appCategory=\"game\" for Android 16 large screens",
+            manifestXml.contains("android:appCategory=\"game\""),
+        )
+        assertTrue(
+            "AndroidManifest.xml configChanges must include smallestScreenSize for foldables/multi-window",
+            manifestXml.contains("smallestScreenSize"),
+        )
+    }
+
+    @Test
+    fun androidLauncherReadsDisplayCutoutAndGestureSafeAreaInsets() {
+        val launcherSrc = File(resolveAppDir(), "src/main/java/com/happypuppy/pondhopper/AndroidLauncher.kt").readText()
+        assertTrue(
+            "AndroidLauncher.kt must attach setOnApplyWindowInsetsListener for cutout safe area",
+            launcherSrc.contains("setOnApplyWindowInsetsListener"),
+        )
+        assertTrue(
+            "AndroidLauncher.kt must read WindowInsets.Type.displayCutout()",
+            launcherSrc.contains("displayCutout()"),
+        )
+    }
 }

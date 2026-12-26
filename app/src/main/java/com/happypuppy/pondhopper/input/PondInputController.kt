@@ -11,6 +11,8 @@ import com.happypuppy.pondhopper.sim.GamePhase
 import com.happypuppy.pondhopper.sim.PondEngine
 import com.happypuppy.pondhopper.sim.PondLayout
 import com.happypuppy.pondhopper.ui.HitRect
+import com.happypuppy.pondhopper.ui.PondSafeAreaLayout
+import com.happypuppy.pondhopper.ui.PondTapZoneLayout
 import kotlin.math.abs
 
 /**
@@ -34,6 +36,7 @@ class PondInputController(
     private val dpadDownRect: HitRect,
     private val dpadLeftRect: HitRect,
     private val dpadRightRect: HitRect,
+    private val getSafeAreaLayout: () -> PondSafeAreaLayout = { DEFAULT_SAFE_AREA },
 ) : InputAdapter() {
 
     private val scratch = Vector2()
@@ -150,6 +153,17 @@ class PondInputController(
         return true
     }
 
+    override fun touchCancelled(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        if (pointer == superPointerId) {
+            superPointerId = -1
+        }
+        if (pointer == movePointerId) {
+            movePointerId = -1
+            swipeTriggered = false
+        }
+        return true
+    }
+
     override fun keyDown(keycode: Int): Boolean {
         if (isSplashActive()) {
             onSkipSplash()
@@ -187,20 +201,19 @@ class PondInputController(
     }
 
     private fun hitTapZone(wx: Float, wy: Float): Direction? {
-        if (wy > PondLayout.DECK_TOP) {
-            return Direction.UP
-        }
-        val deckMidX = if (engine.mode == GameMode.ARCADE_16BIT) 220f else 270f
-        return when {
-            wx < deckMidX - 88f -> Direction.LEFT
-            wx > deckMidX + 88f && wx < (if (engine.mode == GameMode.ARCADE_16BIT) 432f else 540f) -> Direction.RIGHT
-            wy >= 134f -> Direction.UP
-            else -> Direction.DOWN
-        }
+        val safeArea = getSafeAreaLayout()
+        return PondTapZoneLayout.hitDirection(
+            mode = engine.mode,
+            bottomY = safeArea.tapZoneBottomY,
+            totalHeight = safeArea.tapZoneHeight,
+            wx = wx,
+            wy = wy,
+        )
     }
 
     companion object {
         const val SWIPE_THRESHOLD_U = 18f
         const val EDGE_INSET = 20f
+        private val DEFAULT_SAFE_AREA = PondSafeAreaLayout()
     }
 }

@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.pondhopper.render.PondSprites
+import com.happypuppy.pondhopper.sim.BiomeId
 import com.happypuppy.pondhopper.sim.ControlScheme
 import com.happypuppy.pondhopper.sim.GameMode
 import com.happypuppy.pondhopper.sim.GamePhase
@@ -16,7 +17,6 @@ import kotlin.math.sin
 data class AppBuildInfo(
     val versionName: String,
     val versionCode: Long,
-    val systemReducedMotion: Boolean,
     val systemReducedMotionProvider: () -> Boolean,
 )
 
@@ -38,6 +38,26 @@ class PondHudAndModals(
     private val scratch = Color(1f, 1f, 1f, 1f)
     private var animTime = 0f
 
+    val safeAreaLayout = PondSafeAreaLayout()
+
+    // Cached HUD strings to guarantee zero per-frame StringBuilder/String allocations during gameplay.
+    private var cachedScore = Int.MIN_VALUE
+    private var cachedScoreText = ""
+    private var cachedBest = Int.MIN_VALUE
+    private var cachedBestText = ""
+    private var cachedStage = Int.MIN_VALUE
+    private var cachedStageMode: GameMode? = null
+    private var cachedStageBiome: BiomeId? = null
+    private var cachedStageText = ""
+    private var cachedLives = Int.MIN_VALUE
+    private var cachedLivesText = ""
+    private var cachedSecInt = Int.MIN_VALUE
+    private var cachedSecText = ""
+    private var cachedCombo = Int.MIN_VALUE
+    private var cachedComboText = ""
+    private var cachedSuper = Int.MIN_VALUE
+    private var cachedSuperText = ""
+
     var modalScreen: ModalScreen = ModalScreen.NONE
         private set
 
@@ -48,6 +68,19 @@ class PondHudAndModals(
     val dpadDownRect = HitRect(PondUiControls.DPAD_DOWN.x, PondUiControls.DPAD_DOWN.y, PondUiControls.DPAD_DOWN.w, PondUiControls.DPAD_DOWN.h)
     val dpadLeftRect = HitRect(PondUiControls.DPAD_LEFT.x, PondUiControls.DPAD_LEFT.y, PondUiControls.DPAD_LEFT.w, PondUiControls.DPAD_LEFT.h)
     val dpadRightRect = HitRect(PondUiControls.DPAD_RIGHT.x, PondUiControls.DPAD_RIGHT.y, PondUiControls.DPAD_RIGHT.w, PondUiControls.DPAD_RIGHT.h)
+
+    fun applySafeArea(worldH: Float, screenHeightPx: Int, topInsetPx: Int, bottomInsetPx: Int) {
+        safeAreaLayout.update(worldH, screenHeightPx, topInsetPx, bottomInsetPx)
+        pauseHudRect.set(PondUiControls.PAUSE.x, safeAreaLayout.pauseY, PondUiControls.PAUSE.w, PondUiControls.PAUSE.h)
+        val shift = safeAreaLayout.deckBottomShift
+        superBtnRect.set(PondUiControls.SUPER_HOP.x, PondUiControls.SUPER_HOP.y + shift, PondUiControls.SUPER_HOP.w, PondUiControls.SUPER_HOP.h)
+        dpadUpRect.set(PondUiControls.DPAD_UP.x, PondUiControls.DPAD_UP.y + shift, PondUiControls.DPAD_UP.w, PondUiControls.DPAD_UP.h)
+        dpadDownRect.set(PondUiControls.DPAD_DOWN.x, PondUiControls.DPAD_DOWN.y + shift, PondUiControls.DPAD_DOWN.w, PondUiControls.DPAD_DOWN.h)
+        dpadLeftRect.set(PondUiControls.DPAD_LEFT.x, PondUiControls.DPAD_LEFT.y + shift, PondUiControls.DPAD_LEFT.w, PondUiControls.DPAD_LEFT.h)
+        dpadRightRect.set(PondUiControls.DPAD_RIGHT.x, PondUiControls.DPAD_RIGHT.y + shift, PondUiControls.DPAD_RIGHT.w, PondUiControls.DPAD_RIGHT.h)
+    }
+
+    private fun HitRect.setSpec(spec: PondUiControlSpec): HitRect = set(spec.x, spec.y, spec.w, spec.h)
 
     // Modal hit-rects
     private val cardRect = HitRect()
@@ -230,8 +263,8 @@ class PondHudAndModals(
 
         // Timer bar
         val barX = 16f
-        val barY = 870f
-        val barW = if (engine.mode == GameMode.ARCADE_16BIT) 264f else 420f
+        val barY = safeAreaLayout.timerBarY
+        val barW = if (engine.mode == GameMode.ARCADE_16BIT) 264f else 400f
         val barH = 14f
         GameUiPrimitives.drawRoundedRectFilled(shapes, barX, barY, barW, barH, 6f, GameUiPalette.SURFACE_ELEVATED)
 
@@ -268,32 +301,58 @@ class PondHudAndModals(
 
         batch.begin()
         val best = maxOf(engine.score, save.highScoreFor(engine.mode))
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SCORE ${engine.score}", 16f, 940f, 0.72f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "BEST $best", 16f, 914f, 0.56f, GameUiPalette.TEXT_SECONDARY)
-
-        val stageLabel = if (engine.mode == GameMode.ARCADE_16BIT) {
-            "STG ${engine.stage} - ${engine.stageConfig.biome.title}"
-        } else {
-            "CLASSIC STG ${engine.stage}"
+        if (engine.score != cachedScore) {
+            cachedScore = engine.score
+            cachedScoreText = "SCORE $cachedScore"
         }
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, stageLabel, 295f, 940f, 0.54f, GameUiPalette.ACCENT_PRIMARY)
+        if (best != cachedBest) {
+            cachedBest = best
+            cachedBestText = "BEST $cachedBest"
+        }
+        val biome = engine.stageConfig.biome
+        if (engine.stage != cachedStage || engine.mode != cachedStageMode || biome != cachedStageBiome) {
+            cachedStage = engine.stage
+            cachedStageMode = engine.mode
+            cachedStageBiome = biome
+            cachedStageText = PondHudSpecs.formatStageLabel(engine.mode, engine.stage, biome)
+        }
+        if (engine.lives != cachedLives) {
+            cachedLives = engine.lives
+            cachedLivesText = "x$cachedLives"
+        }
+
+        val scoreY = safeAreaLayout.scoreRowY
+        val bestY = safeAreaLayout.bestRowY
+        val stageRightX = PondHudSpecs.stageRightX(pauseHudRect.x)
+
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, cachedScoreText, PondHudSpecs.SCORE_X, scoreY, PondHudSpecs.SCORE_SCALE, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, cachedBestText, PondHudSpecs.SCORE_X, bestY, PondHudSpecs.BEST_SCALE, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawRightText(batch, sprites.font, layout, cachedStageText, stageRightX, scoreY, PondHudSpecs.STAGE_SCALE, GameUiPalette.ACCENT_PRIMARY)
 
         // Reserve frog icons + numeric lives
         val shownLives = (engine.lives - 1).coerceIn(0, 4)
         for (i in 0 until shownLives) {
-            batch.draw(sprites.frogHome, 240f + i * 22f, 903f, 18f, 18f)
+            batch.draw(sprites.frogHome, 240f + i * 22f, bestY - 11f, 18f, 18f)
         }
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "x${engine.lives}", 334f, 914f, 0.54f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, cachedLivesText, 334f, bestY, 0.54f, GameUiPalette.TEXT_PRIMARY)
 
         // Timer seconds tabular label
         val secInt = engine.timerSeconds.toInt().coerceAtLeast(0)
+        if (secInt != cachedSecInt) {
+            cachedSecInt = secInt
+            cachedSecText = "${cachedSecInt}s"
+        }
         val secColor = if (engine.timerSeconds <= 10f) GameUiPalette.ACCENT_DANGER else GameUiPalette.TEXT_PRIMARY
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "${secInt}s", barX + barW + 10f, 877f, 0.55f, secColor)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, cachedSecText, barX + barW + 10f, safeAreaLayout.timerTextY, 0.55f, secColor)
 
         if (engine.mode == GameMode.ARCADE_16BIT) {
-            GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SPR", 336f, 877f, 0.50f, GameUiPalette.ACCENT_PRIMARY)
+            GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SPR", 336f, safeAreaLayout.timerTextY, 0.50f, GameUiPalette.ACCENT_PRIMARY)
             if (engine.comboMultiplier >= 2) {
-                GameUiPrimitives.drawRightText(batch, sprites.font, layout, "x${engine.comboMultiplier}", 524f, 877f, 0.62f, GameUiPalette.ACCENT_WARN)
+                if (engine.comboMultiplier != cachedCombo) {
+                    cachedCombo = engine.comboMultiplier
+                    cachedComboText = "x$cachedCombo"
+                }
+                GameUiPrimitives.drawRightText(batch, sprites.font, layout, cachedComboText, stageRightX, safeAreaLayout.timerTextY, 0.60f, GameUiPalette.ACCENT_WARN)
             }
         }
         batch.end()
@@ -308,14 +367,17 @@ class PondHudAndModals(
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
+        val deckBottom = safeAreaLayout.tapZoneBottomY
+        val deckH = safeAreaLayout.tapZoneHeight
+
         when (save.controlScheme) {
             ControlScheme.SWIPE_TAP -> {
                 val padW = if (engine.mode == GameMode.ARCADE_16BIT) 392f else 492f
-                GameUiPrimitives.drawRoundedRectFilled(shapes, 24f, 24f, padW, 218f, 16f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, 26f, 26f, padW - 4f, 214f, 14f, GameUiPalette.SURFACE_HUD)
+                GameUiPrimitives.drawRoundedRectFilled(shapes, 24f, deckBottom, padW, deckH, 16f, GameUiPalette.SURFACE_ELEVATED)
+                GameUiPrimitives.drawRoundedRectFilled(shapes, 26f, deckBottom + 2f, padW - 4f, deckH - 4f, 14f, GameUiPalette.SURFACE_HUD)
                 // Crosshair cue inside swipe pad
                 val cx = 24f + padW * 0.5f
-                val cy = 133f
+                val cy = deckBottom + deckH * 0.5f
                 shapes.color = GameUiPalette.BORDER_SUBTLE
                 shapes.rect(cx - 28f, cy - 2f, 56f, 4f)
                 shapes.rect(cx - 2f, cy - 28f, 4f, 56f)
@@ -331,15 +393,17 @@ class PondHudAndModals(
                 PondUiIcons.drawArrowRightIcon(shapes, dpadRightRect.centerX, dpadRightRect.centerY, GameUiPalette.TEXT_PRIMARY)
             }
             ControlScheme.TAP_ZONES -> {
-                val maxRight = if (engine.mode == GameMode.ARCADE_16BIT) 420f else 516f
-                val leftW = 112f
-                val rightW = 112f
-                val midX = 24f + leftW + 8f
-                val midW = (maxRight - rightW - 8f) - midX
-                GameUiPrimitives.drawRoundedRectFilled(shapes, 24f, 24f, leftW, 218f, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, 137f, midW, 105f, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, 24f, midW, 105f, 12f, GameUiPalette.SURFACE_ELEVATED)
-                GameUiPrimitives.drawRoundedRectFilled(shapes, maxRight - rightW, 24f, rightW, 218f, 12f, GameUiPalette.SURFACE_ELEVATED)
+                val leftX = PondTapZoneLayout.LEFT_X
+                val sideW = PondTapZoneLayout.SIDE_W
+                val midX = PondTapZoneLayout.midX()
+                val midW = PondTapZoneLayout.midWidth(engine.mode)
+                val rightX = PondTapZoneLayout.rightX(engine.mode)
+                val halfH = PondTapZoneLayout.halfHeight(deckH)
+                val upY = deckBottom + halfH + PondTapZoneLayout.GAP
+                GameUiPrimitives.drawRoundedRectFilled(shapes, leftX, deckBottom, sideW, deckH, 12f, GameUiPalette.SURFACE_ELEVATED)
+                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, upY, midW, halfH, 12f, GameUiPalette.SURFACE_ELEVATED)
+                GameUiPrimitives.drawRoundedRectFilled(shapes, midX, deckBottom, midW, halfH, 12f, GameUiPalette.SURFACE_ELEVATED)
+                GameUiPrimitives.drawRoundedRectFilled(shapes, rightX, deckBottom, sideW, deckH, 12f, GameUiPalette.SURFACE_ELEVATED)
             }
         }
 
@@ -357,25 +421,34 @@ class PondHudAndModals(
         when (save.controlScheme) {
             ControlScheme.SWIPE_TAP -> {
                 val cx = 24f + (if (engine.mode == GameMode.ARCADE_16BIT) 392f else 492f) * 0.5f
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP = HOP UP", cx, 198f, 0.55f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SWIPE ANY DIRECTION", cx, 66f, 0.50f, GameUiPalette.TEXT_SECONDARY)
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "TAP = HOP UP", cx, deckBottom + deckH * 0.80f, 0.55f, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SWIPE ANY DIRECTION", cx, deckBottom + deckH * 0.20f, 0.50f, GameUiPalette.TEXT_SECONDARY)
             }
             ControlScheme.VIRTUAL_DPAD -> Unit
             ControlScheme.TAP_ZONES -> {
-                val maxRight = if (engine.mode == GameMode.ARCADE_16BIT) 420f else 516f
-                val midX = (144f + (maxRight - 120f)) * 0.5f
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "LEFT", 80f, 133f, 0.58f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "UP", midX, 190f, 0.62f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DOWN", midX, 76f, 0.58f, GameUiPalette.TEXT_PRIMARY)
-                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RIGHT", maxRight - 56f, 133f, 0.58f, GameUiPalette.TEXT_PRIMARY)
+                val leftCx = PondTapZoneLayout.LEFT_X + PondTapZoneLayout.SIDE_W * 0.5f
+                val midCx = PondTapZoneLayout.midX() + PondTapZoneLayout.midWidth(engine.mode) * 0.5f
+                val rightCx = PondTapZoneLayout.rightX(engine.mode) + PondTapZoneLayout.SIDE_W * 0.5f
+                val halfH = PondTapZoneLayout.halfHeight(deckH)
+                val upCy = deckBottom + halfH + PondTapZoneLayout.GAP + halfH * 0.5f
+                val downCy = deckBottom + halfH * 0.5f
+                val midCy = deckBottom + deckH * 0.5f
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "LEFT", leftCx, midCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "UP", midCx, upCy, 0.62f, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DOWN", midCx, downCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
+                GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RIGHT", rightCx, midCy, 0.58f, GameUiPalette.TEXT_PRIMARY)
             }
         }
 
         if (engine.mode == GameMode.ARCADE_16BIT) {
             val charged = engine.superHopCharges > 0
             val textCol = if (charged) GameUiPalette.BUTTON_TEXT_DARK else GameUiPalette.TEXT_SECONDARY
+            if (engine.superHopCharges != cachedSuper) {
+                cachedSuper = engine.superHopCharges
+                cachedSuperText = "x$cachedSuper"
+            }
             GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SUPER", superBtnRect.centerX, superBtnRect.centerY - 4f, 0.48f, textCol)
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "x${engine.superHopCharges}", superBtnRect.centerX, superBtnRect.centerY - 23f, 0.52f, textCol)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, cachedSuperText, superBtnRect.centerX, superBtnRect.centerY - 23f, 0.52f, textCol)
         }
         batch.end()
     }
@@ -393,14 +466,14 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(60f, 170f, 420f, 595f)
+        cardRect.set(60f, 150f, 420f, 625f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_SUCCESS)
 
-        btn1.set(84f, 466f, 372f, 64f) // PLAY ARCADE 16-BIT
-        btn2.set(84f, 388f, 372f, 64f) // CLASSIC 1981
-        btn3.set(84f, 314f, 372f, 52f) // HOW TO PLAY
-        btn4.set(84f, 246f, 180f, 52f) // SETTINGS
-        btn5.set(276f, 246f, 180f, 52f) // ABOUT
+        btn1.setSpec(PondUiControls.TITLE_ARCADE)
+        btn2.setSpec(PondUiControls.TITLE_CLASSIC)
+        btn3.setSpec(PondUiControls.TITLE_HOW_TO_PLAY)
+        btn4.setSpec(PondUiControls.TITLE_SETTINGS)
+        btn5.setSpec(PondUiControls.TITLE_ABOUT)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_SUCCESS, 12f)
@@ -414,11 +487,11 @@ class PondHudAndModals(
         shapes.end()
 
         batch.begin()
-        batch.draw(sprites.frogHome, 244f, 682f, 52f, 52f)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 650f, 1.05f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT ARCADE CROSSING", 270f, 616f, 0.56f, GameUiPalette.ACCENT_PRIMARY)
+        batch.draw(sprites.frogHome, 244f, 696f, 52f, 52f)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 664f, 1.05f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT ARCADE CROSSING", 270f, 632f, 0.56f, GameUiPalette.ACCENT_PRIMARY)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HIGH ${save.arcadeHighScore}  |  CLASSIC ${save.classicHighScore}", 270f, 566f, 0.54f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HIGH ${save.arcadeHighScore}  |  CLASSIC ${save.classicHighScore}", 270f, 592f, 0.54f, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PLAY ARCADE 16-BIT", btn1.centerX, btn1.centerY + 8f, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "5 BIOMES - SUPER-HOP - BEST STG ${save.bestStageArcade}", btn1.centerX, btn1.centerY - 14f, 0.42f, GameUiPalette.BUTTON_TEXT_DARK)
@@ -429,7 +502,7 @@ class PondHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", btn3.centerX + 12f, btn3.centerY, 0.64f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", btn4.centerX + 14f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT", btn5.centerX + 14f, btn5.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PRESET: ${save.controlScheme.label}", 270f, 206f, 0.48f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PRESET: ${save.controlScheme.label}", 270f, 200f, 0.48f, GameUiPalette.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -441,17 +514,17 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(60f, 180f, 420f, 580f)
+        cardRect.set(50f, 180f, 440f, 590f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
 
-        btn1.set(120f, 204f, 300f, 54f)
-        btnModalCloseRect.set(PondUiControls.HOW_TO_PLAY_CLOSE.x, PondUiControls.HOW_TO_PLAY_CLOSE.y, PondUiControls.HOW_TO_PLAY_CLOSE.w, PondUiControls.HOW_TO_PLAY_CLOSE.h)
+        btn1.setSpec(PondUiControls.HOW_TO_PLAY_GOT_IT)
+        btnModalCloseRect.setSpec(PondUiControls.HOW_TO_PLAY_CLOSE)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
         PondUiIcons.drawCloseIcon(shapes, btnModalCloseRect.centerX, btnModalCloseRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.90f)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 562f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 438f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 314f, 372f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, 80f, 556f, 380f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, 80f, 432f, 380f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, 80f, 308f, 380f, 108f, 12f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
@@ -459,22 +532,22 @@ class PondHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HOW TO PLAY", 270f, btnModalCloseRect.centerY, 0.78f, GameUiPalette.TEXT_PRIMARY)
 
         // Card 1
-        batch.draw(sprites.carYellow, 100f, 602f, 44f, 28f)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "1. DODGE & RIDE", 158f, 642f, 0.60f, GameUiPalette.ACCENT_SUCCESS)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CROSS 5 TRAFFIC LANES AND", 158f, 616f, 0.46f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "RIDE LOGS & TURTLES!", 158f, 594f, 0.46f, GameUiPalette.TEXT_SECONDARY)
+        batch.draw(sprites.carYellow, 96f, 596f, 44f, 28f)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "1. DODGE & RIDE", 154f, 636f, 0.60f, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CROSS 5 TRAFFIC LANES AND", 154f, 610f, 0.46f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "RIDE LOGS & TURTLES!", 154f, 588f, 0.46f, GameUiPalette.TEXT_SECONDARY)
 
         // Card 2
-        batch.draw(sprites.ladyFrog, 106f, 476f, 34f, 34f)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "2. BONUSES & HAZARDS", 158f, 518f, 0.60f, GameUiPalette.ACCENT_WARN)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SAVE LADY FROG (+200) &", 158f, 492f, 0.46f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DODGE CROCS, SNAKES, OTTERS", 158f, 470f, 0.46f, GameUiPalette.TEXT_SECONDARY)
+        batch.draw(sprites.ladyFrog, 102f, 470f, 34f, 34f)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "2. BONUSES & HAZARDS", 154f, 512f, 0.60f, GameUiPalette.ACCENT_WARN)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SAVE LADY FROG (+200) &", 154f, 486f, 0.46f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DODGE CROCS, SNAKES, OTTERS", 154f, 464f, 0.46f, GameUiPalette.TEXT_SECONDARY)
 
         // Card 3
-        batch.draw(sprites.frogSuperHop, 104f, 348f, 36f, 42f)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "3. SUPER-HOP & DECK", 158f, 394f, 0.60f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SWIPE OR TAP BOTTOM DECK.", 158f, 368f, 0.46f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SUPER LEAPS 2 TILES OVER DANGER", 158f, 346f, 0.44f, GameUiPalette.TEXT_SECONDARY)
+        batch.draw(sprites.frogSuperHop, 100f, 342f, 36f, 42f)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "3. SUPER-HOP & DECK", 154f, 388f, 0.60f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SWIPE OR TAP BOTTOM DECK.", 154f, 362f, 0.46f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SUPER LEAPS 2 TILES OVER DANGER", 154f, 340f, 0.44f, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "GOT IT!", btn1.centerX, btn1.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
         batch.end()
@@ -507,13 +580,13 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(70f, 250f, 400f, 440f)
+        cardRect.set(60f, 268f, 420f, 444f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
 
-        btn1.set(100f, 520f, 340f, 56f) // RESUME
-        btn2.set(100f, 448f, 340f, 56f) // RESTART
-        btn3.set(100f, 376f, 340f, 56f) // SETTINGS
-        btn4.set(100f, 304f, 340f, 56f) // MAIN MENU
+        btn1.setSpec(PondUiControls.PAUSE_RESUME)
+        btn2.setSpec(PondUiControls.PAUSE_RESTART)
+        btn3.setSpec(PondUiControls.PAUSE_SETTINGS)
+        btn4.setSpec(PondUiControls.PAUSE_MAIN_MENU)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -526,8 +599,8 @@ class PondHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PAUSED", 270f, 646f, 0.96f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "${engine.mode.label} - SCORE ${engine.score}", 270f, 606f, 0.54f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PAUSED", 270f, 664f, 0.96f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "${engine.mode.label} - SCORE ${engine.score}", 270f, 624f, 0.54f, GameUiPalette.TEXT_SECONDARY)
 
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESUME", btn1.centerX, btn1.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESTART", btn2.centerX + 12f, btn2.centerY, 0.66f, GameUiPalette.TEXT_PRIMARY)
@@ -547,12 +620,12 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(66f, 220f, 408f, 480f)
+        cardRect.set(60f, 200f, 420f, 512f)
         val border = if (isNewBest) GameUiPalette.ACCENT_SUCCESS else GameUiPalette.ACCENT_DANGER
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, border)
 
-        btn1.set(100f, 320f, 340f, 58f) // PLAY AGAIN
-        btn2.set(100f, 246f, 340f, 54f) // MAIN MENU
+        btn1.setSpec(PondUiControls.GAME_OVER_PLAY_AGAIN)
+        btn2.setSpec(PondUiControls.GAME_OVER_MAIN_MENU)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawRoundedRectFilled(shapes, 94f, 404f, 352f, 174f, 12f, GameUiPalette.SURFACE_ELEVATED)
@@ -562,11 +635,11 @@ class PondHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "GAME OVER", 270f, 656f, 0.96f, GameUiPalette.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "GAME OVER", 270f, 664f, 0.96f, GameUiPalette.ACCENT_DANGER)
         if (isNewBest) {
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "NEW BEST SCORE!", 270f, 610f, 0.66f, GameUiPalette.ACCENT_SUCCESS)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "NEW BEST SCORE!", 270f, 618f, 0.66f, GameUiPalette.ACCENT_SUCCESS)
         } else {
-            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, engine.mode.label, 270f, 610f, 0.56f, GameUiPalette.TEXT_SECONDARY)
+            GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, engine.mode.label, 270f, 618f, 0.56f, GameUiPalette.TEXT_SECONDARY)
         }
 
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "SCORE", 114f, 546f, 0.58f, GameUiPalette.TEXT_SECONDARY)
@@ -595,18 +668,18 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(60f, 124f, 420f, 712f)
+        cardRect.set(50f, 98f, 440f, 776f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
 
-        btn1.set(86f, 698f, 368f, 48f) // Sound
-        btn2.set(86f, 642f, 368f, 48f) // Music
-        btn3.set(86f, 586f, 368f, 48f) // Haptics
-        btn4.set(86f, 490f, 368f, 50f) // Controls preset
-        btn5.set(86f, 432f, 368f, 48f) // Reduced Motion
-        btn6.set(86f, 336f, 368f, 48f) // Reset High Scores
-        btnAboutFromSettingsRect.set(86f, 278f, 368f, 48f) // About
-        btnCloseSettingsRect.set(120f, 150f, 300f, 54f) // Done
-        btnModalCloseRect.set(PondUiControls.SETTINGS_CLOSE.x, PondUiControls.SETTINGS_CLOSE.y, PondUiControls.SETTINGS_CLOSE.w, PondUiControls.SETTINGS_CLOSE.h)
+        btn1.setSpec(PondUiControls.SETTINGS_SOUND)
+        btn2.setSpec(PondUiControls.SETTINGS_MUSIC)
+        btn3.setSpec(PondUiControls.SETTINGS_HAPTICS)
+        btn4.setSpec(PondUiControls.SETTINGS_CONTROLS)
+        btn5.setSpec(PondUiControls.SETTINGS_REDUCED_MOTION)
+        btn6.setSpec(PondUiControls.SETTINGS_RESET)
+        btnAboutFromSettingsRect.setSpec(PondUiControls.SETTINGS_ABOUT)
+        btnCloseSettingsRect.setSpec(PondUiControls.SETTINGS_DONE)
+        btnModalCloseRect.setSpec(PondUiControls.SETTINGS_CLOSE)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
@@ -628,17 +701,17 @@ class PondHudAndModals(
 
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "SETTINGS", 270f, btnModalCloseRect.centerY, 0.86f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "AUDIO & FEEDBACK", 88f, 764f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "AUDIO & FEEDBACK", 82f, 784f, 0.46f, GameUiPalette.ACCENT_PRIMARY)
         drawToggleRow(batch, btn1, "SOUND EFFECTS", save.soundEnabled, leftOffset = 46f)
         drawToggleRow(batch, btn2, "MUSIC", save.musicEnabled, leftOffset = 46f)
         drawToggleRow(batch, btn3, "HAPTICS", save.hapticsEnabled, leftOffset = 46f)
 
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CONTROLS & ACCESSIBILITY", 88f, 560f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "CONTROLS & ACCESSIBILITY", 82f, 540f, 0.46f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "TOUCH PRESET", btn4.x + 14f, btn4.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawRightText(batch, sprites.font, layout, save.controlScheme.label, btn4.x + btn4.w - 14f, btn4.centerY, 0.54f, GameUiPalette.ACCENT_PRIMARY)
         drawToggleRow(batch, btn5, "REDUCED MOTION", save.reducedMotion, leftOffset = 46f)
 
-        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DATA & INFO", 88f, 404f, 0.48f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, sprites.font, layout, "DATA & INFO", 82f, 368f, 0.46f, GameUiPalette.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RESET HIGH SCORES", btn6.centerX, btn6.centerY, 0.58f, GameUiPalette.ACCENT_DANGER)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "ABOUT FROG HOPPER", btnAboutFromSettingsRect.centerX + 12f, btnAboutFromSettingsRect.centerY, 0.56f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "DONE", btnCloseSettingsRect.centerX, btnCloseSettingsRect.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)
@@ -660,11 +733,11 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(70f, 330f, 400f, 290f)
+        cardRect.set(60f, 326f, 420f, 300f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_DANGER)
 
-        btn1.set(96f, 360f, 166f, 56f) // Safe CANCEL
-        btn2.set(278f, 360f, 166f, 56f) // RESET
+        btn1.setSpec(PondUiControls.RESET_CANCEL)
+        btn2.setSpec(PondUiControls.RESET_CONFIRM)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.ACCENT_PRIMARY, 12f)
@@ -689,39 +762,39 @@ class PondHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        cardRect.set(60f, 180f, 420f, 600f)
+        cardRect.set(50f, 200f, 440f, 608f)
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, cardRect, GameUiPalette.ACCENT_PRIMARY)
 
-        btn1.set(96f, 344f, 348f, 52f) // Privacy Policy
-        btn2.set(96f, 280f, 348f, 52f) // Rate on Play
-        btn3.set(120f, 206f, 300f, 54f) // Close
-        btnModalCloseRect.set(PondUiControls.ABOUT_CLOSE.x, PondUiControls.ABOUT_CLOSE.y, PondUiControls.ABOUT_CLOSE.w, PondUiControls.ABOUT_CLOSE.h)
+        btn1.setSpec(PondUiControls.ABOUT_PRIVACY)
+        btn2.setSpec(PondUiControls.ABOUT_RATE)
+        btn3.setSpec(PondUiControls.ABOUT_DONE)
+        btnModalCloseRect.setSpec(PondUiControls.ABOUT_CLOSE)
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, btnModalCloseRect, GameUiPalette.SURFACE_ELEVATED, 10f, GameUiPalette.BORDER_SUBTLE)
         PondUiIcons.drawCloseIcon(shapes, btnModalCloseRect.centerX, btnModalCloseRect.centerY, GameUiPalette.TEXT_PRIMARY, 0.90f)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 420f, 372f, 40f, 20f, GameUiPalette.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, 84f, 464f, 372f, 40f, 20f, GameUiPalette.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, btn1, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, btn2, GameUiPalette.SURFACE_ELEVATED, 12f, GameUiPalette.BORDER_SUBTLE)
         GameUiPrimitives.drawButtonFilled(shapes, btn3, GameUiPalette.ACCENT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
-        val logoW = 140f
+        val logoW = 128f
         val logoH = logoW * (sprites.happyPuppyLogo.height.toFloat() / sprites.happyPuppyLogo.width.toFloat())
-        batch.draw(sprites.happyPuppyLogo, 270f - logoW * 0.5f, 624f, logoW, logoH)
+        batch.draw(sprites.happyPuppyLogo, 270f - logoW * 0.5f, 652f, logoW, logoH)
 
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 586f, 0.88f, GameUiPalette.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", 270f, 548f, 0.58f, GameUiPalette.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT RETRO RIVER CROSSING", 270f, 504f, 0.52f, GameUiPalette.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS", 270f, 476f, 0.52f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "FROG HOPPER", 270f, 620f, 0.88f, GameUiPalette.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "v${buildInfo.versionName} (${buildInfo.versionCode})", 270f, 584f, 0.58f, GameUiPalette.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "16-BIT RETRO RIVER CROSSING", 270f, 548f, 0.52f, GameUiPalette.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "HAPPY PUPPY APPS", 270f, 522f, 0.52f, GameUiPalette.TEXT_SECONDARY)
 
         val trustText = "OFFLINE - AD-FREE - NO DATA COLLECTED"
         val trustMaxW = 348f
         sprites.font.data.setScale(0.43f)
         layout.setText(sprites.font, trustText)
         val trustScale = if (layout.width > trustMaxW && layout.width > 0f) 0.43f * (trustMaxW / layout.width) else 0.43f
-        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, trustText, 270f, 440f, trustScale, GameUiPalette.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, trustText, 270f, 484f, trustScale, GameUiPalette.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "PRIVACY POLICY", btn1.centerX, btn1.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "RATE ON GOOGLE PLAY", btn2.centerX, btn2.centerY, 0.62f, GameUiPalette.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, sprites.font, layout, "CLOSE", btn3.centerX, btn3.centerY, 0.72f, GameUiPalette.BUTTON_TEXT_DARK)

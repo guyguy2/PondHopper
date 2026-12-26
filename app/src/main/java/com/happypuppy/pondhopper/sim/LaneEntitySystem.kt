@@ -84,7 +84,8 @@ object LaneEntitySystem {
         rng: SplitMix64,
     ) {
         if (!config.enableBayCroc) {
-            for (bay in bays) {
+            for (i in 0 until bays.size) {
+                val bay = bays[i]
                 bay.crocState = BayCrocState.HIDDEN
                 bay.crocTimer = 0f
             }
@@ -92,7 +93,8 @@ object LaneEntitySystem {
         }
 
         var anyActive = false
-        for (bay in bays) {
+        for (i in 0 until bays.size) {
+            val bay = bays[i]
             if (bay.occupied && bay.crocState != BayCrocState.HIDDEN) {
                 bay.crocState = BayCrocState.HIDDEN
                 bay.crocTimer = 0f
@@ -121,11 +123,24 @@ object LaneEntitySystem {
             val host = bays[0]
             host.crocTimer -= dt
             if (host.crocTimer <= 0f) {
-                val eligible = bays.filter { !it.occupied && !it.hasFly }
-                if (eligible.isNotEmpty()) {
-                    val chosen = eligible[rng.nextInt(eligible.size)]
-                    chosen.crocState = BayCrocState.PEEK_SAFE
-                    chosen.crocTimer = BAY_CROC_PEEK_DURATION
+                var eligibleCount = 0
+                for (i in 0 until bays.size) {
+                    val bay = bays[i]
+                    if (!bay.occupied && !bay.hasFly) eligibleCount++
+                }
+                if (eligibleCount > 0) {
+                    var targetIdx = rng.nextInt(eligibleCount)
+                    for (i in 0 until bays.size) {
+                        val bay = bays[i]
+                        if (!bay.occupied && !bay.hasFly) {
+                            if (targetIdx == 0) {
+                                bay.crocState = BayCrocState.PEEK_SAFE
+                                bay.crocTimer = BAY_CROC_PEEK_DURATION
+                                break
+                            }
+                            targetIdx--
+                        }
+                    }
                 }
                 if (host.crocState == BayCrocState.HIDDEN) {
                     host.crocTimer = rng.range(4.5f, 8.0f)
@@ -162,8 +177,8 @@ object LaneEntitySystem {
             snake.active = false
             return
         }
-        val host = entities.firstOrNull { it.id == snake.hostEntityId }
-            ?: entities.firstOrNull { it.row == 9 && it.kind == EntityKind.LOG_LONG }
+        val host = findEntityById(entities, snake.hostEntityId)
+            ?: findEntityByRowAndKind(entities, 9, EntityKind.LOG_LONG)
         if (host == null) {
             snake.active = false
             return
@@ -205,7 +220,8 @@ object LaneEntitySystem {
             otter.x += PondLayout.WRAP_SPAN
         }
         // Keep otter out of the middle of short logs so it ambushes near edges
-        for (e in entities) {
+        for (i in 0 until entities.size) {
+            val e = entities[i]
             if (e.row == otter.row && e.kind == EntityKind.LOG_SHORT) {
                 val dist = otter.x - e.x
                 if (abs(dist) < e.width * 0.35f) {
@@ -226,7 +242,7 @@ object LaneEntitySystem {
         ladyFrog: LadyFrogRider,
     ) {
         if (!ladyFrog.active) return
-        val host = entities.firstOrNull { it.id == ladyFrog.hostEntityId }
+        val host = findEntityById(entities, ladyFrog.hostEntityId)
         if (host == null) {
             ladyFrog.active = false
             return
@@ -266,13 +282,26 @@ object LaneEntitySystem {
         } else {
             fly.cooldown -= dt
             if (fly.cooldown <= 0f) {
-                val eligible = bays.filter { !it.occupied && it.crocState == BayCrocState.HIDDEN }
-                if (eligible.isNotEmpty()) {
-                    val bay = eligible[rng.nextInt(eligible.size)]
-                    bay.hasFly = true
-                    fly.active = true
-                    fly.bayIndex = bay.index
-                    fly.ttl = FLY_DURATION
+                var eligibleCount = 0
+                for (i in 0 until bays.size) {
+                    val b = bays[i]
+                    if (!b.occupied && b.crocState == BayCrocState.HIDDEN) eligibleCount++
+                }
+                if (eligibleCount > 0) {
+                    var targetIdx = rng.nextInt(eligibleCount)
+                    for (i in 0 until bays.size) {
+                        val bay = bays[i]
+                        if (!bay.occupied && bay.crocState == BayCrocState.HIDDEN) {
+                            if (targetIdx == 0) {
+                                bay.hasFly = true
+                                fly.active = true
+                                fly.bayIndex = bay.index
+                                fly.ttl = FLY_DURATION
+                                break
+                            }
+                            targetIdx--
+                        }
+                    }
                 } else {
                     fly.cooldown = 2.0f
                 }
@@ -333,5 +362,21 @@ object LaneEntitySystem {
                 beetle.ttl = CLOCK_BEETLE_DURATION
             }
         }
+    }
+
+    private fun findEntityById(entities: List<LaneEntity>, id: Int): LaneEntity? {
+        for (i in 0 until entities.size) {
+            val e = entities[i]
+            if (e.id == id) return e
+        }
+        return null
+    }
+
+    private fun findEntityByRowAndKind(entities: List<LaneEntity>, row: Int, kind: EntityKind): LaneEntity? {
+        for (i in 0 until entities.size) {
+            val e = entities[i]
+            if (e.row == row && e.kind == kind) return e
+        }
+        return null
     }
 }

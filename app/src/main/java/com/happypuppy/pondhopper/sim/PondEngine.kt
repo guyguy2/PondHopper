@@ -62,6 +62,34 @@ class PondEngine(
 
     private val pendingEvents: MutableList<SimEvent> = ArrayList(16)
 
+    // Pre-allocated pickup callbacks to avoid per-tick lambda allocations in resolveGroundedCollisions().
+    private val onLadyPickedUpCallback: () -> Unit = {
+        ladyFrog.active = false
+        frog.hasLadyFrog = true
+        pendingEvents.add(SimEvent.LadyPickup(frog.x, frog.y))
+    }
+
+    private val onDragonflyPickedUpCallback: () -> Unit = {
+        dragonfly.active = false
+        dragonfly.cooldown = rng.range(7.0f, 11.5f)
+        addScore(DRAGONFLY_BONUS_POINTS)
+        if (mode == GameMode.ARCADE_16BIT) {
+            superHopCharges = min(MAX_SUPER_HOP_CHARGES, superHopCharges + 1)
+        }
+        pendingEvents.add(SimEvent.DragonflyPickup(frog.x, frog.y))
+    }
+
+    private val onClockBeetlePickedUpCallback: () -> Unit = {
+        clockBeetle.active = false
+        clockBeetle.cooldown = rng.range(8.5f, 13.0f)
+        addScore(CLOCK_BEETLE_POINTS)
+        timerSeconds = min(MAX_TIMER_SECONDS, timerSeconds + CLOCK_BEETLE_TIME_BONUS)
+        if (timerSeconds > LOW_TIMER_THRESHOLD) {
+            timerLowEmittedThisLife = false
+        }
+        pendingEvents.add(SimEvent.ClockPickup(frog.x, frog.y))
+    }
+
     val isTimerLow: Boolean
         get() = phase == GamePhase.PLAYING && timerSeconds <= LOW_TIMER_THRESHOLD
 
@@ -283,7 +311,7 @@ class PondEngine(
                 frog.y = frog.hopStartY + (frog.hopTargetY - frog.hopStartY) * p
             }
         } else if (PondLayout.isRiverRow(frog.row) && frog.ridingEntityId >= 0) {
-            val platform = laneEntities.firstOrNull { it.id == frog.ridingEntityId }
+            val platform = findLaneEntityById(frog.ridingEntityId)
             if (platform != null) {
                 frog.x += platform.speed * dt
                 frog.col = PondLayout.nearestCol(frog.x)
@@ -421,6 +449,14 @@ class PondEngine(
         frog.isSuperHop = false
     }
 
+    private fun findLaneEntityById(id: Int): LaneEntity? {
+        for (i in 0 until laneEntities.size) {
+            val e = laneEntities[i]
+            if (e.id == id) return e
+        }
+        return null
+    }
+
     private fun resolveGroundedCollisions() {
         val resolution = CollisionResolver.resolve(
             frog = frog,
@@ -433,30 +469,9 @@ class PondEngine(
             ladyFrog = ladyFrog,
             dragonfly = dragonfly,
             clockBeetle = clockBeetle,
-            onLadyPickedUp = {
-                ladyFrog.active = false
-                frog.hasLadyFrog = true
-                pendingEvents.add(SimEvent.LadyPickup(frog.x, frog.y))
-            },
-            onDragonflyPickedUp = {
-                dragonfly.active = false
-                dragonfly.cooldown = rng.range(7.0f, 11.5f)
-                addScore(DRAGONFLY_BONUS_POINTS)
-                if (mode == GameMode.ARCADE_16BIT) {
-                    superHopCharges = min(MAX_SUPER_HOP_CHARGES, superHopCharges + 1)
-                }
-                pendingEvents.add(SimEvent.DragonflyPickup(frog.x, frog.y))
-            },
-            onClockBeetlePickedUp = {
-                clockBeetle.active = false
-                clockBeetle.cooldown = rng.range(8.5f, 13.0f)
-                addScore(CLOCK_BEETLE_POINTS)
-                timerSeconds = min(MAX_TIMER_SECONDS, timerSeconds + CLOCK_BEETLE_TIME_BONUS)
-                if (timerSeconds > LOW_TIMER_THRESHOLD) {
-                    timerLowEmittedThisLife = false
-                }
-                pendingEvents.add(SimEvent.ClockPickup(frog.x, frog.y))
-            },
+            onLadyPickedUp = onLadyPickedUpCallback,
+            onDragonflyPickedUp = onDragonflyPickedUpCallback,
+            onClockBeetlePickedUp = onClockBeetlePickedUpCallback,
         )
 
         when (resolution) {

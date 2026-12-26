@@ -18,11 +18,13 @@ import com.happypuppy.pondhopper.sim.GameMode
 import com.happypuppy.pondhopper.sim.GamePhase
 import com.happypuppy.pondhopper.sim.PondEngine
 import com.happypuppy.pondhopper.sim.PondLayout
+import com.happypuppy.pondhopper.sim.RunBestTracker
 import com.happypuppy.pondhopper.sim.SimEvent
 import com.happypuppy.pondhopper.ui.AppBuildInfo
 import com.happypuppy.pondhopper.ui.GameUiPalette
 import com.happypuppy.pondhopper.ui.ModalScreen
 import com.happypuppy.pondhopper.ui.PondHudAndModals
+import com.happypuppy.pondhopper.ui.SafeAreaInsetsState
 import com.happypuppy.pondhopper.ui.StartupSplashController
 import kotlin.math.sin
 
@@ -31,6 +33,7 @@ import kotlin.math.sin
  */
 class PondHopperGdxGame(
     private val buildInfo: AppBuildInfo,
+    private val safeAreaInsets: SafeAreaInsetsState = SafeAreaInsetsState(),
     private val onRateApp: () -> Unit,
     private val onPrivacyPolicy: () -> Unit,
     private val onFirstFrameRendered: () -> Unit,
@@ -51,6 +54,7 @@ class PondHopperGdxGame(
     private lateinit var splash: StartupSplashController
 
     private val simEvents: MutableList<SimEvent> = ArrayList(16)
+    private val runBestTracker = RunBestTracker()
     private var notifiedFirstFrame = false
     private var isNewBestRun = false
     private var shakeElapsed = 0f
@@ -89,6 +93,7 @@ class PondHopperGdxGame(
             dpadDownRect = hud.dpadDownRect,
             dpadLeftRect = hud.dpadLeftRect,
             dpadRightRect = hud.dpadRightRect,
+            getSafeAreaLayout = { hud.safeAreaLayout },
         )
 
         Gdx.input.inputProcessor = inputController
@@ -99,12 +104,14 @@ class PondHopperGdxGame(
         viewport.update(width, height, false)
         camera.position.set(PondLayout.WORLD_W * 0.5f, PondLayout.WORLD_H * 0.5f, 0f)
         camera.update()
+        hud.applySafeArea(viewport.worldHeight, height, safeAreaInsets.topPx, safeAreaInsets.bottomPx)
     }
 
     override fun render() {
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, 0.05f)
         val save = repository.current()
         val effectiveReducedMotion = save.reducedMotion || buildInfo.systemReducedMotionProvider()
+        hud.applySafeArea(viewport.worldHeight, Gdx.graphics.height, safeAreaInsets.topPx, safeAreaInsets.bottomPx)
 
         if (splash.isActive) {
             splash.step(rawDt, effectiveReducedMotion)
@@ -118,8 +125,11 @@ class PondHopperGdxGame(
             val ev = simEvents[i]
             worldRenderer.onSimEvent(ev, effectiveReducedMotion)
             audio.handleEvent(ev, save, effectiveReducedMotion)
-            if (ev == SimEvent.GameOver) {
-                isNewBestRun = repository.recordRunResult(engine.mode, engine.score, engine.stage)
+            if (ev is SimEvent.StageClear) {
+                persistActiveRunIfHigher()
+            } else if (ev == SimEvent.GameOver) {
+                persistActiveRunIfHigher()
+                isNewBestRun = runBestTracker.evaluateGameOverNewBest(engine.score)
             }
         }
 
@@ -194,6 +204,7 @@ class PondHopperGdxGame(
     }
 
     override fun pause() {
+        persistActiveRunIfHigher()
         if (engine.phase == GamePhase.PLAYING) {
             engine.pause()
         }
@@ -202,10 +213,17 @@ class PondHopperGdxGame(
     }
 
     override fun dispose() {
+        persistActiveRunIfHigher()
         batch.dispose()
         shapes.dispose()
         sprites.dispose()
         audio.dispose()
+    }
+
+    private fun persistActiveRunIfHigher() {
+        if (runBestTracker.shouldPersist(engine.phase, engine.score, engine.stage)) {
+            repository.recordRunResult(engine.mode, engine.score, engine.stage)
+        }
     }
 
     private fun handleModalTap(wx: Float, wy: Float): Boolean {
@@ -220,11 +238,14 @@ class PondHopperGdxGame(
                 engine.resume()
             },
             onRestart = {
+                persistActiveRunIfHigher()
+                runBestTracker.beginRun(repository.current().highScoreFor(engine.mode))
                 isNewBestRun = false
                 inputController.resetPointers()
                 engine.restart()
             },
             onMainMenu = {
+                persistActiveRunIfHigher()
                 isNewBestRun = false
                 inputController.resetPointers()
                 engine.returnToMenu()
@@ -234,13 +255,18 @@ class PondHopperGdxGame(
             onToggleHaptics = { repository.toggleHaptics() },
             onCycleControls = { repository.cycleControlScheme() },
             onToggleReducedMotion = { repository.toggleReducedMotion() },
-            onConfirmResetScores = { repository.resetHighScores() },
+            onConfirmResetScores = {
+                repository.resetHighScores()
+                runBestTracker.onScoresReset()
+                isNewBestRun = false
+            },
             onPrivacyPolicy = onPrivacyPolicy,
             onRateApp = onRateApp,
         )
     }
 
     private fun startMode(mode: GameMode) {
+        runBestTracker.beginRun(repository.current().highScoreFor(mode))
         isNewBestRun = false
         inputController.resetPointers()
         engine.startGame(mode)
